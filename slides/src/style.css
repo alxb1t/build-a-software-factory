@@ -17,3 +17,130 @@
   font-size: 0.4em;
   opacity: 0.7;
 }
+
+/* Diagrams from Excalidraw, inlined by src/diagram.ts. */
+.reveal .diagram svg {
+  display: block;
+  width: 100%;
+  max-height: 480px;
+  margin: 0 auto;
+  border-radius: 8px;
+}
+.reveal .diagram + .credit,
+.reveal .credit {
+  margin-top: 0.3em;
+}
+
+/* Role modes: the blocks with a role are coloured, the rest dimmed. */
+.reveal .diagram .role-none {
+  opacity: 0.2;
+}
+.reveal .diagram .role-developer path,
+.reveal .diagram .role-agent path,
+.reveal .diagram .role-you path {
+  stroke-width: 4;
+}
+.reveal .diagram .role-developer path {
+  stroke: #e8590c;
+}
+.reveal .diagram .role-developer text {
+  fill: #e8590c;
+}
+.reveal .diagram .role-agent path {
+  stroke: #1971c2;
+}
+.reveal .diagram .role-agent text {
+  fill: #1971c2;
+}
+.reveal .diagram .role-you path {
+  stroke: #2f9e44;
+}
+.reveal .diagram .role-you text {
+  fill: #2f9e44;
+}
+
+.reveal .legend {
+  font-size: 0.5em;
+}
+.reveal .legend .agent {
+  color: #4dabf7;
+}
+.reveal .legend .you {
+  color: #69db7c;
+}
+
+/* Text under a diagram stays small, so the slide fits. */
+.reveal .diagram ~ p {
+  font-size: 0.6em;
+  margin-top: 0.4em;
+}
+
+/* A short line above a diagram. */
+.reveal p.lead {
+  font-size: 0.6em;
+  margin: 0 0 0.4em;
+}
+
+/* A diagram with a list beside it. */
+.reveal .two-col {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+.reveal .two-col .diagram {
+  flex: 0 0 64%;
+}
+.reveal .two-col .side {
+  text-align: left;
+  font-size: 0.55em;
+}
+.reveal .two-col .side ul {
+  margin: 0 0 0.6em 1em;
+}
+.reveal .two-col .side p.agent {
+  color: #4dabf7;
+  margin-bottom: 0.2em;
+}
+.reveal .two-col .side p.you {
+  color: #69db7c;
+  margin-bottom: 0.2em;
+}
+
+/* Two cards side by side. */
+.reveal .cards {
+  display: flex;
+  gap: 0.8em;
+  margin-bottom: 0.6em;
+}
+.reveal .card {
+  flex: 1;
+  text-align: left;
+  font-size: 0.6em;
+  padding: 0.6em 0.9em;
+  border: 3px solid currentColor;
+  border-radius: 12px;
+}
+.reveal .card h3 {
+  color: inherit;
+  margin-bottom: 0.3em;
+}
+.reveal .card ul {
+  margin-left: 1em;
+}
+.reveal .card .who {
+  font-weight: bold;
+  margin-top: 0.5em;
+}
+.reveal .card.agent {
+  color: #4dabf7;
+}
+.reveal .card.you {
+  color: #69db7c;
+}
+.reveal .card p,
+.reveal .card li {
+  color: #eee8d5;
+}
+.reveal .card .who {
+  color: inherit;
+}

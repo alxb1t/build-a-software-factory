@@ -1,27 +1,27 @@
-# Software Factories
+# Can your agent run the playbook?
 
-## Your Process, Run by Agents
+## Software Factories
 
 Thessaloniki AI Builders Meetup · 14 December 2026
 
 Note:
-Draft. Part 1, How we use AI agents today: 3 minutes, slides 1–4.
+Draft. How we use AI agents today.
 
 ---
 
 ## One task, two ways
 
-`issue → reproduce → fix → review → verify → pull request`
+<p class="lead">For example, we have a bug and the normal process is:</p>
 
-- **By hand:** you do every step
-- **By one prompt:** "Hey Claude, go to the issues, take the bug, fix it, review it, verify it, open a PR."
+<!-- diagram: one-task build -->
 
 Note:
-Draft. The same bugfix task, done by hand and by one prompt. Claude will do it.
+Draft. The same bugfix task. First the task; press: by hand, you in every step; press: one prompt, Claude will do
+it, but the steps inside are a question mark.
 
 ---
 
-## What the prompt leaves out
+## Can we trust the prompt to make it?
 
 | | by hand | one prompt | the factory |
 |---|---|---|---|
@@ -29,18 +29,16 @@ Draft. The same bugfix task, done by hand and by one prompt. Claude will do it.
 | the architecture kept | you keep it | no guarantee | ? |
 | a known cost | your day | no | ? |
 | evidence of testing | your word | none | ? |
-| a trend of the numbers | no | no | ? |
+| a review by someone else | your own eyes | it grades its own work | ? |
 
 Note:
 Draft. The factory's column stays "?" until the live run fills it in at the end.
 
 ---
 
-## Let's start one
+## The Software Factory
 
-A bug issue on GitHub → the factory
-
-We come back to it at the end.
+How to achieve a predictable, reliable, trustworthy result
 
 Note:
-Draft. Start the live run here. It works while the talk goes on.
+Draft. The teaser: the talk fills in the third column. We start one now and read the column at the end.

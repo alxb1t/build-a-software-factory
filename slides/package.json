@@ -1,7 +1,7 @@
 {
   "name": "slides",
   "private": true,
-  "description": "Software Factories: Your Process, Run by Agents. The slides, in reveal.js.",
+  "description": "Can your agent run the playbook? Software Factories. The slides, in reveal.js.",
   "type": "module",
   "scripts": {
     "dev": "vite",

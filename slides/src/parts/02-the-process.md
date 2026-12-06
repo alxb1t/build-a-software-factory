@@ -1,29 +1,31 @@
-## The process was always there
+## You already have a playbook
 
-```
-users ──▶ ideas ──▶ stuff to do ──▶ someone builds it ──▶ pull request
-  ▲                                       ▲                    │
-  │                                       └──── loop #1 ───────┤
-  │                                                            ▼
-  └──────────────────── production ◀──── checks, review ◀──────┘
-```
-
-<p class="credit">After Dex Horthy, “12 Rules for a Software Factory That Doesn't Ship Slop”</p>
+<!-- diagram: sdlc-base build -->
 
 Note:
-Draft. Part 2, The process was always there: 3 minutes, slides 5–6. The diagram is to be redrawn.
+Draft. The process was always there. Each key press adds the next box: tasks, build, pull request, the checks and
+the loop, production, the users, their requests; the loop closes.
 
 ---
 
-## Loop #1: where our day goes
+## Where we are in this playbook
 
-```
-someone builds it ──▶ pull request ──▶ checks fail, review asks
-        ▲                                         │
-        └─────────────── fix it again ◀───────────┘
-```
-
-Writing the function, fixing the test, answering the review: **tactics**.
+<div class="two-col">
+<!-- diagram: sdlc-base developer -->
+<div class="side">
+<ul>
+<li>write the code</li>
+<li>fix the tests</li>
+<li>make CI/CD green</li>
+<li>test it in the browser</li>
+<li>answer the review</li>
+<li>deploy and roll out</li>
+<li>watch the logs</li>
+</ul>
+<p>All of it: <strong>tactics</strong>.</p>
+</div>
+</div>
 
 Note:
-Draft. Loop #1 highlighted: where a developer's day goes.
+Draft. The developers' blocks highlighted: build the tasks, the loop, the pull request, making CI/CD green, QA, the
+human review, the deploy and watching the logs.

@@ -5,7 +5,7 @@
 Me, in every box.
 
 Note:
-Draft. Part 5, A use case: 9 minutes, slides 18–23. "I joined a startup and saw its bugfix process..."
+Draft. A use case. "I joined a startup and saw its bugfix process..."
 
 ---
 
@@ -41,18 +41,8 @@ Draft. A bug brings its own acceptance test: the reproduction.
 My attention is saved. The responsibility stays with me.
 
 Note:
-Draft. The one thought, second time: lived.
-
----
-
-## Every project, its own lines
-
-- a feature line
-- a bugfix line
-- a refactoring and tech-debt line
-
-Note:
-Draft. Each project's factory is its own.
+Draft. The one thought, second time: lived. Approval: automatic for changes the rules allow, mine for the risky
+ones.
 
 ---
 
