@@ -4,7 +4,8 @@
 // a box takes its label's settings; an arrow takes the later step of the two boxes it joins, or its own
 // label's settings when it has one (the "Loop" arrow).
 
-export type Mode = "build" | string;
+// "build" steps through the drawing, "whole" shows it at once, any other mode is a role mode from the config.
+export type Mode = "build" | "whole" | string;
 
 export interface DiagramConfig {
   /** The step each label appears on, by the label's first line. Step 1 is shown when the slide opens. */
@@ -114,7 +115,7 @@ export function renderDiagram(svgSource: string, config: DiagramConfig, mode: Mo
         el.classList.add("fragment");
         el.setAttribute("data-fragment-index", String(step - 1));
       }
-    } else {
+    } else if (mode !== "whole") {
       const role = config.roles[mode]?.[label];
       el.classList.add(role ? `role-${role}` : "role-none");
     }

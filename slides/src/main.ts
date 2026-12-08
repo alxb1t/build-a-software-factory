@@ -11,6 +11,9 @@ import { convergeLoop } from "./diagrams/converge-loop";
 import { factoryLines } from "./diagrams/factory-lines";
 import { featureLine } from "./diagrams/feature-line";
 import { oneTask } from "./diagrams/one-task";
+import { prodMonitoringLine } from "./diagrams/prod-monitoring-line";
+import { refactoringLine } from "./diagrams/refactoring-line";
+import { researchLine } from "./diagrams/research-line";
 import { sdlc } from "./diagrams/sdlc";
 import { trendCharts } from "./trend";
 
@@ -32,6 +35,9 @@ const diagramConfigs: Record<string, DiagramConfig> = {
   "bugfix-line": bugfixLine,
   "feature-line": featureLine,
   "converge-loop": convergeLoop,
+  "refactoring-line": refactoringLine,
+  "prod-monitoring-line": prodMonitoringLine,
+  "research-line": researchLine,
 };
 
 // `<!-- trend-charts -->` is the trend's small charts, drawn from src/trend.ts.

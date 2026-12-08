@@ -1,3 +1,15 @@
+## How to start
+
+1. Write down the process you already follow
+2. Mark each step: tactics or strategy
+3. Give every tactical step a check the agent cannot grade itself
+4. Start with one line: bugfix
+
+Note:
+Draft. The final section opens: how to start on your own project. The method, then where to begin in the codebase.
+
+---
+
 ## Where to begin: put the agent into your codebase
 
 - `Makefile`: one way to install, run, check
@@ -18,6 +30,20 @@ line runs.
 
 Note:
 Draft. What breaks without it · the file · the question the room asks.
+
+---
+
+## What to avoid
+
+- one giant prompt for the whole change
+- an agent grading its own work
+- a loop without a cap
+- skipping the gate "just this once"
+- auto-merge without written rules
+- comments as the truth: make it a type, a test or a lint
+
+Note:
+Draft. The agent's proposals, for the person to keep, cut or reword: each is a mistake the stations prevent.
 
 ---
 
