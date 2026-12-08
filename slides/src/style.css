@@ -349,3 +349,254 @@
 .reveal table td:nth-child(-n + 2) {
   white-space: nowrap;
 }
+
+/* The ground: the repository's file list, as GitHub shows it; the column for the last commit says what each file is for. */
+.reveal .repo {
+  margin: 0 auto;
+  max-width: 900px;
+  background: #0d1117;
+  border: 1px solid #30363d;
+  border-radius: 8px;
+  overflow: hidden;
+  font-size: 0.55em;
+  text-align: left;
+}
+.reveal .repo-head {
+  background: #161b22;
+  color: #8b949e;
+  padding: 0.45em 1em;
+  border-bottom: 1px solid #30363d;
+}
+.reveal .repo-head .branch {
+  color: #e6edf3;
+  background: #21262d;
+  border: 1px solid #30363d;
+  border-radius: 6px;
+  padding: 0.05em 0.5em;
+  margin-right: 0.6em;
+}
+.reveal .repo .row {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0.45em 1em;
+  border-top: 1px solid #21262d;
+}
+.reveal .repo .row:first-of-type {
+  border-top: none;
+}
+.reveal .repo svg {
+  width: 1em;
+  height: 1em;
+  flex: none;
+  fill: none;
+  stroke: #8b949e;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+.reveal .repo .name {
+  color: #e6edf3;
+  width: 11em;
+  flex: none;
+}
+.reveal .repo .why {
+  color: #8b949e;
+}
+
+/* A meme, full height, on the white it comes with. */
+.reveal img.meme {
+  max-height: 620px;
+  margin: 0;
+  border-radius: 8px;
+}
+
+/* Agent setup: one card per rule, and at its foot what makes the rule real. */
+.reveal .setup {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.5em;
+  font-size: 0.52em;
+  text-align: left;
+}
+.reveal .setup .rule {
+  display: flex;
+  flex-direction: column;
+  background: #073642;
+  border-top: 4px solid #4dabf7;
+  border-radius: 8px;
+  padding: 0.8em 0.8em 0.9em;
+}
+.reveal .setup .glyph {
+  font-size: 2em;
+  line-height: 1;
+  color: #4dabf7;
+}
+.reveal .setup p {
+  flex: 1;
+  margin: 0.6em 0 0.8em;
+  line-height: 1.3;
+  color: #eee8d5;
+}
+.reveal .setup .chips {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+}
+.reveal .setup code {
+  font-size: 0.64em;
+  white-space: nowrap;
+  color: #93a1a1;
+  background: #002b36;
+  border-radius: 4px;
+  padding: 0.2em 0.45em;
+}
+.reveal .setup.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+/* Demo time: the app, its issue, its factory, and the issue closed. */
+.reveal .demo {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0.4em;
+  text-align: left;
+}
+.reveal .demo .step {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+}
+.reveal .demo h5 {
+  font-family: inherit;
+  text-transform: none;
+  font-size: 0.5em;
+  color: #93a1a1;
+  margin: 0;
+}
+.reveal .demo .arrow {
+  align-self: center;
+  color: #4dabf7;
+  font-size: 0.9em;
+}
+.reveal .demo .browser {
+  flex: none;
+  max-width: none;
+  font-size: 0.4em;
+}
+.reveal .demo .browser .bar {
+  font-size: 0.85em;
+}
+.reveal .demo .issue {
+  background: #fff;
+  color: #212529;
+  border-radius: 8px;
+  padding: 0.6em 0.7em;
+  font-size: 0.42em;
+  line-height: 1.4;
+}
+.reveal .demo .issue b {
+  display: block;
+  margin: 0.4em 0 0.1em;
+}
+.reveal .demo .issue .num {
+  color: #868e96;
+}
+.reveal .demo .state {
+  color: #fff;
+  border-radius: 1em;
+  padding: 0.05em 0.6em;
+  font-size: 0.85em;
+}
+.reveal .demo .state.open {
+  background: #2f9e44;
+}
+.reveal .demo .state.merged,
+.reveal .demo .state.closed {
+  background: #8250df;
+}
+.reveal .demo .line {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3em;
+  font-size: 0.45em;
+}
+.reveal .demo .line code {
+  background: #073642;
+  border-left: 3px solid #4dabf7;
+  border-radius: 4px;
+  padding: 0.35em 0.6em;
+  color: #eee8d5;
+}
+.reveal p.demo-caption {
+  font-size: 0.6em;
+  margin-top: 1em;
+}
+
+/* Your turn: the repository's QR code beside the commands to start. */
+.reveal .turn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+}
+.reveal .turn img.qr {
+  width: 260px;
+  margin: 0;
+  border-radius: 8px;
+}
+.reveal .turn pre.term {
+  width: auto;
+  margin: 0;
+  font-size: 0.42em;
+  text-align: left;
+  box-shadow: none;
+}
+.reveal .turn pre.term code {
+  background: #073642;
+  border-radius: 8px;
+  padding: 1em 1.2em;
+  max-height: none;
+  line-height: 1.8;
+  color: #eee8d5;
+}
+.reveal .turn .p {
+  color: #4dabf7;
+}
+.reveal .turn .c {
+  color: #93a1a1;
+}
+
+/* The factory's answer: a green tick and what makes it a yes. */
+.reveal .yes b {
+  color: #69db7c;
+  margin-right: 0.2em;
+}
+.reveal .yes {
+  white-space: nowrap;
+  color: #eee8d5;
+}
+
+/* The last slide: the contacts on one line, each with its logo. */
+.reveal .contacts {
+  display: flex;
+  justify-content: center;
+  gap: 2em;
+  margin-top: 1em;
+  font-size: 0.8em;
+}
+.reveal .contacts a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  color: #eee8d5;
+}
+.reveal .contacts svg {
+  width: 1.1em;
+  height: 1.1em;
+  fill: currentColor;
+}

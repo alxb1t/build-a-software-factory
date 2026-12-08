@@ -42,3 +42,12 @@ How to achieve a predictable, reliable, trustworthy result
 
 Note:
 Draft. The teaser: the talk fills in the third column. We start one now and read the column at the end.
+
+---
+
+<img class="meme" src="img/software-factory-meme.png" alt="The bell-curve meme: both ends say 'just use Claude'; the middle cries agent swarms, harness engineering, factory-as-code">
+
+Note:
+Draft. The laugh: the room thinks "factory" means hype, and the meme says it first. The middle of the curve is the
+buzzwords; both ends just use Claude. The talk agrees with both ends: the factory is no swarm, it is the playbook you
+already follow, run by Claude.

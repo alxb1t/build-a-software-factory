@@ -1,79 +1,47 @@
-## How to start
-
-1. Write down the process you already follow
-2. Mark each step: tactics or strategy
-3. Give every tactical step a check the agent cannot grade itself
-4. Start with one line: bugfix
-
-Note:
-Draft. The final section opens: how to start on your own project. The method, then where to begin in the codebase.
-
----
-
-## Where to begin: put the agent into your codebase
-
-- `Makefile`: one way to install, run, check
-- `AGENTS.md`: where things are, the rules, how to work here
-
-Note:
-Draft. After the deep dive: how to do it yourself. The ground comes first: the files the agent reads before any
-line runs.
-
----
-
 ## The ground: docs the agent reads
 
-- `ARCHITECTURE.md`: the layers, and what may call what
-- `REVIEW.md`: what a reviewer checks
-- `THREAT_MODEL.md`: what we protect, from whom
-- `CONTRIBUTING.md`: how a change lands
+<div class="repo">
+<div class="repo-head"><span class="branch">main</span> <span>6 files</span></div>
+<div class="row"><svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z M9.5 1.5v3h3" /></svg><span class="name">AGENTS.md</span><span class="why">where things are, the rules, how to work here</span></div>
+<div class="row"><svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z M9.5 1.5v3h3" /></svg><span class="name">ARCHITECTURE.md</span><span class="why">the layers, and what may call what</span></div>
+<div class="row"><svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z M9.5 1.5v3h3" /></svg><span class="name">CONTRIBUTING.md</span><span class="why">how a change lands</span></div>
+<div class="row"><svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z M9.5 1.5v3h3" /></svg><span class="name">Makefile</span><span class="why">one way to install, run, check</span></div>
+<div class="row"><svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z M9.5 1.5v3h3" /></svg><span class="name">REVIEW.md</span><span class="why">what a reviewer checks</span></div>
+<div class="row"><svg viewBox="0 0 16 16"><path d="M3.5 1.5h6l3 3v10h-9z M9.5 1.5v3h3" /></svg><span class="name">THREAT_MODEL.md</span><span class="why">what we protect, from whom</span></div>
+</div>
 
 Note:
-Draft. What breaks without it · the file · the question the room asks.
+Draft. The suggestions open here: put the agent into your codebase. The ground comes first: the files the agent
+reads before any line runs.
 
 ---
 
-## What to avoid
+## Agent setup
 
-- one giant prompt for the whole change
-- an agent grading its own work
-- a loop without a cap
-- skipping the gate "just this once"
-- auto-merge without written rules
-- comments as the truth: make it a type, a test or a lint
+<div class="setup">
+<div class="rule"><div class="glyph">✓</div><p>Done means proven with evidence of testing</p><div class="chips"><code>before.png</code><code>after.png</code></div></div>
+<div class="rule"><div class="glyph">⌖</div><p>The agent uses the software as a real person would</p><div class="chips"><code>a real browser</code><code>real clicks</code></div></div>
+<div class="rule"><div class="glyph">⇄</div><p>The builder agent never grades its own work</p><div class="chips"><code>model A builds</code><code>model B reviews</code></div></div>
+<div class="rule"><div class="glyph">↻</div><p>Every correction becomes a check</p><div class="chips"><code>finding → test</code><code>finding → lint</code></div></div>
+<div class="rule"><div class="glyph">⑂</div><p>Rules for what can be auto-merged and what needs a human check</p><div class="chips"><code>auto: docs, deps</code><code>human: auth, money</code></div></div>
+</div>
 
 Note:
-Draft. The agent's proposals, for the person to keep, cut or reword: each is a mistake the stations prevent.
+Draft. The rules behind every station: verify ends in evidence, e2e drives the real app, review is someone else's,
+a mistake fixed once is caught by the gate after, and merging has written rules.
 
 ---
 
-## Clean boundaries
+## Codebase setup
 
-TypeScript interfaces · Pydantic · Protobuf
-
-A typed contract at every boundary: the agent knows what goes in and what comes out.
-
-Note:
-Draft. Clean boundaries help the agent do the task effectively: less to guess, and a wrong guess fails at compile
-time. What breaks without it · the file · the question the room asks.
-
----
-
-## Give the agent senses
-
-Connect the agent through MCP to:
-
-- the logs
-- the docs
-- the live schemas
+<div class="setup three">
+<div class="rule"><div class="glyph">⧉</div><p>A typed contract at every boundary</p><div class="chips"><code>TypeScript interfaces</code><code>Pydantic</code><code>Protobuf</code></div></div>
+<div class="rule"><div class="glyph">◉</div><p>Senses: the agent checks the real system through MCP</p><div class="chips"><code>the logs</code><code>the docs</code><code>the live schemas</code></div></div>
+<div class="rule"><div class="glyph">▶</div><p>e2e rules: a suite that does not grow without end</p><div class="chips"><code>one per user journey</code><code>a bug at its lowest level</code><code>a fixed budget</code></div></div>
+</div>
 
 Note:
-Draft. The agent checks the real system instead of guessing it. What breaks without it · the file · the question the
-room asks.
-
----
-
-## e2e rules: a suite that does not grow without end
-
-Note:
-Draft. The rules are to be discussed. What breaks without it · the file · the question the room asks.
+Draft. What the codebase gives the agent. Clean boundaries: less to guess, and a wrong guess fails at compile
+time. Senses: the agent checks the real system instead of guessing it. e2e rules: one e2e test per user
+journey, not per bug; a bug's reproduction at the lowest level that shows it; a fixed e2e budget. The e2e rules
+are to be discussed.
