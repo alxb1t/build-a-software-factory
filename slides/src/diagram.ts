@@ -13,6 +13,10 @@ export interface DiagramConfig {
   roles: Record<string, Record<string, string>>;
   /** Instead of steps by label: horizontal bands, each from a y in the drawing down to the next band. */
   bands?: { fromY: number; step: number }[];
+  /** The step of one line inside a multi-line label, by the line's text: the factory's lines in one text. */
+  lines?: Record<string, number>;
+  /** Texts that sit loose inside a box without naming it ("HALT" inside the frame): each is a box of its own. */
+  standalone?: string[];
 }
 
 interface Box {
@@ -55,7 +59,7 @@ export function renderDiagram(svgSource: string, config: DiagramConfig, mode: Mo
     return new XMLSerializer().serializeToString(svg);
   }
   const boxes: Box[] = [];
-  const texts: { el: Element; label: string; center: Point }[] = [];
+  const texts: { el: Element; label: string; center: Point; box: Box }[] = [];
   const arrows: { el: Element; start: Point; end: Point; mid: Point; labelled: boolean }[] = [];
 
   for (const el of elements) {
@@ -65,7 +69,10 @@ export function renderDiagram(svgSource: string, config: DiagramConfig, mode: Mo
     const lines = Array.from(el.querySelectorAll("text"));
     const paths = el.querySelectorAll("path");
     if (lines.length > 0) {
-      texts.push({ el, label: lines[0].textContent?.trim() ?? "", center: { x: tx + cx, y: ty + cy } });
+      const label = lines[0].textContent?.trim() ?? "";
+      const box = { el, x: tx, y: ty, w: 2 * cx, h: 2 * cy, label };
+      texts.push({ el, label, center: { x: tx + cx, y: ty + cy }, box });
+      if (config.standalone?.includes(label)) boxes.push(box);
     } else if (paths.length === 1) {
       boxes.push({ el, x: tx, y: ty, w: 2 * cx, h: 2 * cy });
     } else if (paths.length > 1) {
@@ -82,11 +89,21 @@ export function renderDiagram(svgSource: string, config: DiagramConfig, mode: Mo
     }
   }
 
+  // A label belongs to the smallest box around it, and a box keeps its first label: a caption inside a box does
+  // not rename it.
   const freeTexts: typeof texts = [];
   for (const text of texts) {
-    const box = boxes.find((b) => inside(text.center, b));
-    if (box) box.label = text.label;
+    if (config.standalone?.includes(text.label)) continue;
+    const box = boxes.filter((b) => inside(text.center, b)).sort((a, b) => a.w * a.h - b.w * b.h)[0];
+    if (box) box.label ??= text.label;
     else freeTexts.push(text);
+  }
+  // A box with no label inside, a frame, takes its title: the loose text right above it.
+  for (const box of boxes.filter((b) => b.label === undefined)) {
+    const title = freeTexts
+      .filter((t) => t.center.x >= box.x && t.center.x <= box.x + box.w && t.box.y + t.box.h <= box.y + 10)
+      .sort((a, b) => b.center.y - a.center.y)[0];
+    if (title && box.y - (title.box.y + title.box.h) < 60) box.label = title.label;
   }
 
   const tag = (el: Element, label: string | undefined, step: number | undefined) => {
@@ -105,6 +122,14 @@ export function renderDiagram(svgSource: string, config: DiagramConfig, mode: Mo
 
   for (const box of boxes) tag(box.el, box.label, box.label ? config.steps[box.label] : undefined);
   for (const text of texts) tag(text.el, text.label, config.steps[text.label]);
+  if (config.lines && mode === "build") {
+    for (const line of Array.from(svg.querySelectorAll("text"))) {
+      const step = config.lines[line.textContent?.trim() ?? ""];
+      if (step === undefined || step <= 1) continue;
+      line.classList.add("fragment");
+      line.setAttribute("data-fragment-index", String(step - 1));
+    }
+  }
 
   for (const arrow of arrows) {
     if (arrow.labelled && freeTexts.length > 0) {
@@ -153,7 +178,10 @@ function inside(p: Point, b: Box): boolean {
   return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
 }
 
+// From a point to a box's border: an arrow inside a big box (the factory) ends near a small box in it, not at the
+// big box.
 function distanceToBox(p: Point, b: Box): number {
+  if (inside(p, b)) return Math.min(p.x - b.x, b.x + b.w - p.x, p.y - b.y, b.y + b.h - p.y);
   const dx = Math.max(b.x - p.x, 0, p.x - (b.x + b.w));
   const dy = Math.max(b.y - p.y, 0, p.y - (b.y + b.h));
   return Math.hypot(dx, dy);

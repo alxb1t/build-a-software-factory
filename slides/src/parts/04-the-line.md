@@ -1,53 +1,42 @@
 ## The factory's lines
 
-```
-prod monitoring ──▶ bug issue ──▶ bugfix line ──┐
-research ──▶ decision ──▶ feature line ─────────┼──▶ PR ──▶ prod ──┐
-metrics trend ──▶ hotspot ──▶ refactoring line ─┘                  │
-        ▲                                                          │
-        └──────────────────── logs, metrics ◀──────────────────────┘
-```
+<!-- diagram: factory-lines build -->
 
 Note:
-Draft. The teaser: all the lines at once, and how they feed each other. The person's drawing replaces this.
+Draft. The teaser: the playbook again, the factory where the loop was. Step 1 the playbook around the factory, CI/CD
+and QA inside every line; step 2 the bugfix line; step 3 the other lines; step 4 prod monitoring, and the loop closes
+back into the issue tracker.
+
+---
+
+## The factory's lines
+
+<!-- diagram: factory-lines agent -->
+
+Note:
+Draft. The same picture by role: the factory is the agent's place; you keep the tracker, the signoff and the decision.
 
 ---
 
 ## The bugfix line
 
-```
-bug issue → reproduce: a failing test → plan the fix → build: TDD, gate green
-               └─ can't reproduce → HALT: ask on the issue          │
-you: evidence / auto-merge ◀ PR + change impact ◀ verify ◀ review/fix rounds
-```
+<!-- diagram: bugfix-line build -->
 
-One basic example. Your project has its own stations.
+A Python script spawns an agent for each stage.<br>
+A stage is a skill or a prompt for the agent.
 
 Note:
-Draft. The answer: one line in full, the bug from the beginning of the talk. The person's drawing replaces this.
+Draft. The answer to the question from the start: the same steps, each with its check. Open: the issue, the stations,
+the conductor's frame, you at the end; press: the checks under each station; press: what happens when something goes
+wrong, the halt.
 
 ---
 
-## What the process gives
+## The feature line
 
-| promise | what delivers it |
-|---|---|
-| a predictable result | a work order, and one gate |
-| reliable, testable | a check by fresh eyes; evidence |
-| autonomous | a script that runs the line, and halts instead of guessing |
-| a known price | the same stations for every change |
+<!-- diagram: feature-line build -->
 
 Note:
-Draft. The four promises, and the mechanism behind each.
-
----
-
-## Let's start one
-
-A bug issue on GitHub → the factory
-
-We come back to it at the end.
-
-Note:
-Draft. Start the live run here, now that the room knows the line. It runs while we go through the line station by
-station.
+Draft. A second example after the bugfix line: the same factory, a different start. No failing test to begin
+with, so plan + spec carries the weight: the grilling, and a halt while decisions are open. Open: the stations;
+press: the checks; press: the halt.

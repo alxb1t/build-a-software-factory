@@ -144,3 +144,208 @@
 .reveal .card .who {
   color: inherit;
 }
+
+/* Two code panes with an arrow between: what goes in, and what comes out. */
+.reveal .pair {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+.reveal .pair > div:not(.arrow) {
+  flex: 1;
+  text-align: left;
+}
+.reveal .pair h4 {
+  font-family: inherit;
+  font-size: 0.5em;
+  font-weight: bold;
+  margin-bottom: 0.3em;
+  text-transform: none;
+}
+.reveal .pair pre {
+  font-size: 0.42em;
+  margin: 0;
+}
+.reveal .pair .arrow {
+  font-size: 1.4em;
+}
+.reveal .pair ~ p:not(.credit) {
+  font-size: 0.6em;
+}
+.reveal .pair p.rhythm {
+  font-size: 0.5em;
+  margin-top: 0.5em;
+}
+.reveal .pair pre {
+  tab-size: 2;
+}
+.reveal .pair > .loop {
+  flex: 1.3;
+}
+.reveal .pair .loop .diagram svg {
+  max-height: 380px;
+}
+.reveal .pair pre + pre,
+.reveal .pair .fragment + .fragment pre {
+  margin-top: 0.5em;
+}
+
+/* Verify: two browser windows, before and after, and the spec's Verify lines with their evidence. */
+.reveal .evidence {
+  display: flex;
+  gap: 1em;
+  justify-content: center;
+}
+.reveal .browser {
+  flex: 1;
+  max-width: 420px;
+  background: #fff;
+  color: #212529;
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: 0.5em;
+  text-align: left;
+}
+.reveal .browser .bar {
+  background: #e9ecef;
+  color: #495057;
+  padding: 0.3em 0.8em;
+  font-family: monospace;
+}
+.reveal .browser .dots {
+  color: #adb5bd;
+  margin-right: 0.6em;
+  letter-spacing: 0.1em;
+}
+.reveal .browser .caption {
+  padding: 0.4em 0.8em 0.2em;
+  font-weight: bold;
+  color: #868e96;
+}
+.reveal .browser .item {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.3em 0.8em;
+  margin: 0.15em 0.5em;
+  border-radius: 6px;
+}
+.reveal .browser .item.wrong {
+  background: #ffe3e3;
+  color: #c92a2a;
+}
+.reveal .browser .item.right {
+  background: #ebfbee;
+  color: #2b8a3e;
+}
+.reveal .browser .item:last-child {
+  margin-bottom: 0.6em;
+}
+.reveal .checks {
+  margin-top: 0.8em;
+  font-size: 0.5em;
+  text-align: left;
+  display: inline-block;
+}
+.reveal .checks > div {
+  margin: 0.2em 0;
+}
+.reveal .checks .ok {
+  color: #69db7c;
+  font-weight: bold;
+  margin-right: 0.4em;
+}
+.reveal .checks code {
+  margin-left: 0.6em;
+  opacity: 0.7;
+}
+
+/* A pull request's description: the change impact, the evidence, the review. */
+.reveal .pr {
+  background: #fff;
+  color: #212529;
+  border-radius: 10px;
+  padding: 0.5em 0.9em 0.6em;
+  text-align: left;
+  font-size: 0.48em;
+  max-width: 860px;
+  margin: 0 auto;
+}
+.reveal .pr .pr-head {
+  font-size: 1.15em;
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid #dee2e6;
+}
+.reveal .pr .state {
+  background: #2f9e44;
+  color: #fff;
+  border-radius: 1em;
+  padding: 0.05em 0.6em;
+  font-size: 0.8em;
+  margin-right: 0.3em;
+}
+.reveal .pr .num {
+  color: #868e96;
+  margin-left: 0.3em;
+}
+.reveal .pr h5 {
+  color: #212529;
+  font-family: inherit;
+  text-transform: none;
+  font-size: 1em;
+  margin: 0.5em 0 0.2em;
+}
+.reveal .pr table.impact {
+  font-size: 1em;
+  margin: 0;
+  width: 100%;
+}
+.reveal .pr table.impact th,
+.reveal .pr table.impact td {
+  border-bottom: 1px solid #f1f3f5;
+  padding: 0.15em 0.5em 0.15em 0;
+}
+.reveal .pr table.impact th {
+  color: #868e96;
+  font-weight: normal;
+}
+.reveal .pr code {
+  color: #495057;
+  font-size: 0.95em;
+}
+.reveal .pr .up {
+  color: #2b8a3e;
+  font-weight: bold;
+}
+.reveal .pr .pr-more {
+  margin-top: 0.5em;
+}
+.reveal .pr .pr-more b {
+  display: inline-block;
+  width: 5em;
+}
+.reveal p.how {
+  font-size: 0.5em;
+  margin-top: 0.6em;
+}
+
+/* The trend: one small chart per metric. */
+.reveal .trend {
+  display: flex;
+  gap: 0.6em;
+  justify-content: center;
+}
+.reveal .trend figure {
+  flex: 1;
+  margin: 0;
+}
+.reveal .trend svg {
+  width: 100%;
+  height: auto;
+  font-family: inherit;
+}
+.reveal .trend ~ p {
+  font-size: 0.6em;
+}
+.reveal table td:nth-child(-n + 2) {
+  white-space: nowrap;
+}

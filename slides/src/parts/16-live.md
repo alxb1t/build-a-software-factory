@@ -1,3 +1,23 @@
+## Let's start one
+
+A bug issue on GitHub → the factory
+
+Note:
+Draft. Minute ~30: the theory is done. The demo: the real factory in the repository, the app, then a run of the
+factory on the app, on stage. It works while the room asks questions and runs the factory on their own laptops.
+
+---
+
+## Your turn
+
+`git clone github.com/alxb1t/build-a-software-factory`
+
+Note:
+Draft. The hands-on part: the room opens their laptops and runs the factory on the repository. What they need, and
+the issues ready for them, come with the repository.
+
+---
+
 ## Back to the live run
 
 The pull request: change impact and attachments
