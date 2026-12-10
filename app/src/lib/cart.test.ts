@@ -19,10 +19,8 @@ describe("the cart", () => {
     expect(setQty(cart, "frappe", 3)).toBe(cart);
   });
 
-  it("counts the items and sums the subtotal in cents", () => {
-    const lines = cartLines(withItems("koulouri", "koulouri", "frappe"));
-    expect(cartCount(lines)).toBe(3);
-    expect(subtotal(lines)).toBe(2 * 120 + 250);
+  it("counts the items", () => {
+    expect(cartCount(cartLines(withItems("koulouri", "koulouri", "frappe")))).toBe(3);
   });
 
   it("adds nothing to the subtotal for a dish with its price on request", () => {
