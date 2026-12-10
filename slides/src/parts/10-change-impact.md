@@ -1,10 +1,3 @@
-<!-- diagram: bugfix-line impact -->
-
-Note:
-Draft. The map: where we are on the line.
-
----
-
 ## Pull Request
 
 <div class="pr">

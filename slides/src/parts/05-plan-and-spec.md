@@ -1,10 +1,3 @@
-<!-- diagram: bugfix-line plan -->
-
-Note:
-Draft. The map: where we are on the line.
-
----
-
 ## Plan + spec
 
 <div class="pair">

@@ -59,6 +59,27 @@ numbers are the live run's.
 
 ---
 
+## How to start
+
+<div class="start">
+<div class="step"><b>1</b><p>Identify your playbook</p></div>
+<div class="arrow">→</div>
+<div class="step"><b>2</b><p>Write down the stages</p></div>
+<div class="arrow">→</div>
+<div class="step"><b>3</b><p>Make the quality gates</p></div>
+<div class="arrow">→</div>
+<div class="step"><b>4</b><p>Make the script that runs an agent for each stage</p></div>
+</div>
+
+<p class="thought">The playbook you already follow can be run by an agent.<br>It runs the tactics; you call the shots.</p>
+
+Note:
+Draft. The summary, and what to do on Monday. Identify the playbook you already follow; write down its stages; make
+the quality gates that check each one; make the script that runs an agent for each stage. Start with one line: the
+bugfix line, since a bug brings its own acceptance test. The one thought, a last time.
+
+---
+
 ## Thank you for your attention
 
 <div class="contacts">

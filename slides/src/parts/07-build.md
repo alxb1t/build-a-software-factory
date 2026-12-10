@@ -1,10 +1,3 @@
-<!-- diagram: bugfix-line build-station -->
-
-Note:
-Draft. The map: where we are on the line.
-
----
-
 ## Build
 
 <div class="pair">

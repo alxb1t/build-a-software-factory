@@ -600,3 +600,130 @@
   height: 1.1em;
   fill: currentColor;
 }
+.reveal .setup.four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.reveal .setup.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 760px;
+  margin: 0 auto;
+  font-size: 0.62em;
+}
+
+/* Agent sandboxing: the four ways, compared. */
+.reveal table.sandbox td:nth-child(n + 2):nth-child(-n + 4),
+.reveal table.sandbox th {
+  text-align: center;
+}
+.reveal table.sandbox .ok {
+  color: #69db7c;
+}
+.reveal table.sandbox .no {
+  color: #ff8787;
+}
+.reveal table.sandbox .mid {
+  color: #ffd43b;
+}
+.reveal p.os-sandbox {
+  font-size: 0.5em;
+  margin-top: 0.8em;
+}
+
+/* Parallel agents: the worktrees, and the rules that bring them back. */
+.reveal .parallel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  text-align: left;
+}
+.reveal .parallel h4 {
+  font-family: inherit;
+  text-transform: none;
+  font-size: 0.55em;
+  color: #93a1a1;
+  margin-bottom: 0.4em;
+}
+.reveal .parallel pre.term {
+  width: auto;
+  margin: 0;
+  font-size: 0.42em;
+  box-shadow: none;
+}
+.reveal .parallel pre.term code {
+  background: #073642;
+  border-radius: 8px;
+  padding: 1em 1.2em;
+  line-height: 1.8;
+  color: #eee8d5;
+}
+.reveal .parallel .p {
+  color: #4dabf7;
+}
+.reveal .parallel .arrow {
+  color: #4dabf7;
+  font-size: 1.2em;
+  margin-top: 0.6em;
+}
+.reveal .parallel ul {
+  font-size: 0.55em;
+  margin: 0 0 0 1em;
+}
+
+/* Models to choose: a station per card, its reasoning as dots. */
+.reveal .setup.models .glyph {
+  font-size: 1.2em;
+  letter-spacing: 0.15em;
+}
+.reveal .setup.models h4 {
+  font-family: inherit;
+  text-transform: none;
+  font-size: 1.3em;
+  margin: 0.5em 0 0;
+}
+.reveal .setup.models p {
+  flex: none;
+  color: #93a1a1;
+  margin: 0.2em 0 0.8em;
+}
+.reveal .setup.models code {
+  font-size: 0.8em;
+}
+
+/* How to start: four steps in a row, and the one thought under them. */
+.reveal .start {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0.4em;
+}
+.reveal .start .step {
+  flex: 1;
+  background: #073642;
+  border-top: 4px solid #4dabf7;
+  border-radius: 8px;
+  padding: 0.6em 0.7em;
+  text-align: left;
+  font-size: 0.6em;
+}
+.reveal .start .step b {
+  display: block;
+  font-size: 1.8em;
+  line-height: 1;
+  color: #4dabf7;
+}
+.reveal .start .step p {
+  margin: 0.4em 0 0;
+  color: #eee8d5;
+  line-height: 1.3;
+}
+.reveal .start .arrow {
+  align-self: center;
+  color: #4dabf7;
+}
+.reveal p.thought {
+  margin-top: 1.2em;
+  font-size: 0.7em;
+  font-weight: bold;
+  color: #eee8d5;
+}

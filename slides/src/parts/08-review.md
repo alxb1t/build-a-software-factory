@@ -1,10 +1,3 @@
-<!-- diagram: bugfix-line review -->
-
-Note:
-Draft. The map: where we are on the line.
-
----
-
 ## Review/fix
 
 <div class="pair">

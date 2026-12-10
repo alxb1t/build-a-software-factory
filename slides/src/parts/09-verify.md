@@ -1,10 +1,3 @@
-<!-- diagram: bugfix-line verify -->
-
-Note:
-Draft. The map: where we are on the line.
-
----
-
 ## Verify: evidence, not code
 
 <div class="evidence">
