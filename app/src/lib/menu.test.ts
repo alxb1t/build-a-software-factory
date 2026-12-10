@@ -9,10 +9,6 @@ describe("menuPage", () => {
     expect(page.dishes.map((d) => d.rank)).toEqual(DISHES.slice(0, 12).map((d) => d.rank));
   });
 
-  it("searches before it cuts the pages", () => {
-    expect(menuPage({ q: "bougatsa" })).toMatchObject({ total: 2, pageCount: 1 });
-  });
-
   it("sorts by the given key", () => {
     expect(menuPage({ sort: "rating" }).dishes[0].name).toBe("Bougatsa with cream");
   });

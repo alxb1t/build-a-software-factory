@@ -12,5 +12,5 @@ const isSortKey = (s: string | undefined): s is SortKey => SORT_OPTIONS.some((o)
 export function menuPage({ q = "", sort, page = 1 }: MenuQuery, dishes: Dish[] = DISHES): MenuPage {
   const results = sortDishes(searchDishes(dishes, q), isSortKey(sort) ? sort : "recommended");
   const { items, current, pageCount } = paginate(results, page);
-  return { dishes: items, total: results.length, page: current, pageCount };
+  return { dishes: items, total: dishes.length, page: current, pageCount };
 }
