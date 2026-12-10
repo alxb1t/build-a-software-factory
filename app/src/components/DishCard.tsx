@@ -125,7 +125,6 @@ export function DishCard({
 
           <button
             type="button"
-            disabled={soldOut}
             onClick={() => onAdd(dish)}
             aria-label={soldOut ? `${dish.name} is out of stock` : `Add ${dish.name} to cart`}
             className="inline-flex size-11 flex-none items-center justify-center gap-1.5 rounded-xl bg-sea-700 text-label-lg text-white hover:bg-sea-800 active:bg-sea-800 disabled:cursor-not-allowed disabled:bg-sand-150 disabled:text-ink-500 sm:h-12 sm:w-auto sm:rounded-control sm:pl-3.5 sm:pr-[18px]"
