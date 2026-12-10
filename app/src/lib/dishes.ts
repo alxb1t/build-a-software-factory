@@ -58,5 +58,5 @@ export const DISHES: Dish[] = [
   { id: "revani", photo: photo("revani"), rank: 21, category: "sweets", name: "Revani", greekName: "Ρεβανί", description: "Semolina cake, orange syrup", priceCents: 300, portion: "1 piece", rating: 4.0, reviews: 59 },
   { id: "loukaniko", photo: photo("loukaniko"), rank: 22, category: "street", name: "Loukaniko", greekName: "Λουκάνικο", description: "Village sausage with leek", priceCents: 590, portion: "250 g", rating: 4.1, reviews: 64 },
   { id: "politiki", photo: photo("politiki"), rank: 23, category: "salads", name: "Politiki", greekName: "Πολίτικη", description: "Cabbage, carrot, vinegar", priceCents: 450, portion: "1 bowl", rating: 3.8, reviews: 52 },
-  { id: "soumada", photo: photo("soumada"), rank: 24, category: "drinks", name: "Soumada", greekName: "Σουμάδα", description: "Chilled almond drink", priceCents: 300, portion: "330 ml", rating: 3.9, reviews: 41 },
+  { id: "soumada", photo: "/photos/soumada.jpeg", rank: 24, category: "drinks", name: "Soumada", greekName: "Σουμάδα", description: "Chilled almond drink", priceCents: 300, portion: "330 ml", rating: 3.9, reviews: 41 },
 ];
