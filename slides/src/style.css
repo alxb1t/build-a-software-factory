@@ -1,3 +1,17 @@
+/* The deck's own colours, from the Dracula palette (https://draculatheme.com) that reveal's dracula theme uses.
+   The mock windows (a browser, a pull request, GitHub's file list, an issue) keep their real colours. */
+:root {
+  --accent: #bd93f9; /* purple: the headings' colour, card tops, glyphs, arrows */
+  --agent: #8be9fd; /* cyan: the agent */
+  --good: #50fa7b; /* green: you, a tick */
+  --bad: #ff5555; /* red: a cross, an alarm */
+  --warn: #f1fa8c; /* yellow: so-so */
+  --ink: #f8f8f2; /* text on a card */
+  --muted: #a9adc1; /* secondary text, lighter than Dracula's comment grey so it reads on a projector */
+  --surface: #282a36; /* a card */
+  --sunken: #1e1f29; /* a chip inside a card */
+}
+
 /* Diagrams are drawn in ASCII for now: keep them monospace and small enough to fit. */
 .reveal pre {
   width: 100%;
@@ -63,10 +77,10 @@
   font-size: 0.5em;
 }
 .reveal .legend .agent {
-  color: #4dabf7;
+  color: var(--agent);
 }
 .reveal .legend .you {
-  color: #69db7c;
+  color: var(--good);
 }
 
 /* Text under a diagram stays small, so the slide fits. */
@@ -98,11 +112,11 @@
   margin: 0 0 0.6em 1em;
 }
 .reveal .two-col .side p.agent {
-  color: #4dabf7;
+  color: var(--agent);
   margin-bottom: 0.2em;
 }
 .reveal .two-col .side p.you {
-  color: #69db7c;
+  color: var(--good);
   margin-bottom: 0.2em;
 }
 
@@ -132,14 +146,14 @@
   margin-top: 0.5em;
 }
 .reveal .card.agent {
-  color: #4dabf7;
+  color: var(--agent);
 }
 .reveal .card.you {
-  color: #69db7c;
+  color: var(--good);
 }
 .reveal .card p,
 .reveal .card li {
-  color: #eee8d5;
+  color: var(--ink);
 }
 .reveal .card .who {
   color: inherit;
@@ -250,7 +264,7 @@
   margin: 0.2em 0;
 }
 .reveal .checks .ok {
-  color: #69db7c;
+  color: var(--good);
   font-weight: bold;
   margin-right: 0.4em;
 }
@@ -421,21 +435,21 @@
 .reveal .setup .rule {
   display: flex;
   flex-direction: column;
-  background: #073642;
-  border-top: 4px solid #4dabf7;
+  background: var(--surface);
+  border-top: 4px solid var(--accent);
   border-radius: 8px;
   padding: 0.8em 0.8em 0.9em;
 }
 .reveal .setup .glyph {
   font-size: 2em;
   line-height: 1;
-  color: #4dabf7;
+  color: var(--accent);
 }
 .reveal .setup p {
   flex: 1;
   margin: 0.6em 0 0.8em;
   line-height: 1.3;
-  color: #eee8d5;
+  color: var(--ink);
 }
 .reveal .setup .chips {
   display: flex;
@@ -445,8 +459,8 @@
 .reveal .setup code {
   font-size: 0.64em;
   white-space: nowrap;
-  color: #93a1a1;
-  background: #002b36;
+  color: var(--muted);
+  background: var(--sunken);
   border-radius: 4px;
   padding: 0.2em 0.45em;
 }
@@ -475,12 +489,12 @@
   font-family: inherit;
   text-transform: none;
   font-size: 0.5em;
-  color: #93a1a1;
+  color: var(--muted);
   margin: 0;
 }
 .reveal .demo .arrow {
   align-self: center;
-  color: #4dabf7;
+  color: var(--accent);
   font-size: 0.9em;
 }
 .reveal .demo .browser {
@@ -526,11 +540,11 @@
   font-size: 0.45em;
 }
 .reveal .demo .line code {
-  background: #073642;
-  border-left: 3px solid #4dabf7;
+  background: var(--surface);
+  border-left: 3px solid var(--accent);
   border-radius: 4px;
   padding: 0.35em 0.6em;
-  color: #eee8d5;
+  color: var(--ink);
 }
 .reveal p.demo-caption {
   font-size: 0.6em;
@@ -557,28 +571,28 @@
   box-shadow: none;
 }
 .reveal .turn pre.term code {
-  background: #073642;
+  background: var(--surface);
   border-radius: 8px;
   padding: 1em 1.2em;
   max-height: none;
   line-height: 1.8;
-  color: #eee8d5;
+  color: var(--ink);
 }
 .reveal .turn .p {
-  color: #4dabf7;
+  color: var(--accent);
 }
 .reveal .turn .c {
-  color: #93a1a1;
+  color: var(--muted);
 }
 
 /* The factory's answer: a green tick and what makes it a yes. */
 .reveal .yes b {
-  color: #69db7c;
+  color: var(--good);
   margin-right: 0.2em;
 }
 .reveal .yes {
   white-space: nowrap;
-  color: #eee8d5;
+  color: var(--ink);
 }
 
 /* The last slide: the contacts on one line, each with its logo. */
@@ -593,7 +607,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4em;
-  color: #eee8d5;
+  color: var(--ink);
 }
 .reveal .contacts svg {
   width: 1.1em;
@@ -616,13 +630,13 @@
   text-align: center;
 }
 .reveal table.sandbox .ok {
-  color: #69db7c;
+  color: var(--good);
 }
 .reveal table.sandbox .no {
-  color: #ff8787;
+  color: var(--bad);
 }
 .reveal table.sandbox .mid {
-  color: #ffd43b;
+  color: var(--warn);
 }
 .reveal p.os-sandbox {
   font-size: 0.5em;
@@ -641,7 +655,7 @@
   font-family: inherit;
   text-transform: none;
   font-size: 0.55em;
-  color: #93a1a1;
+  color: var(--muted);
   margin-bottom: 0.4em;
 }
 .reveal .parallel pre.term {
@@ -651,17 +665,17 @@
   box-shadow: none;
 }
 .reveal .parallel pre.term code {
-  background: #073642;
+  background: var(--surface);
   border-radius: 8px;
   padding: 1em 1.2em;
   line-height: 1.8;
-  color: #eee8d5;
+  color: var(--ink);
 }
 .reveal .parallel .p {
-  color: #4dabf7;
+  color: var(--accent);
 }
 .reveal .parallel .arrow {
-  color: #4dabf7;
+  color: var(--accent);
   font-size: 1.2em;
   margin-top: 0.6em;
 }
@@ -683,7 +697,7 @@
 }
 .reveal .setup.models p {
   flex: none;
-  color: #93a1a1;
+  color: var(--muted);
   margin: 0.2em 0 0.8em;
 }
 .reveal .setup.models code {
@@ -699,8 +713,8 @@
 }
 .reveal .start .step {
   flex: 1;
-  background: #073642;
-  border-top: 4px solid #4dabf7;
+  background: var(--surface);
+  border-top: 4px solid var(--accent);
   border-radius: 8px;
   padding: 0.6em 0.7em;
   text-align: left;
@@ -710,20 +724,39 @@
   display: block;
   font-size: 1.8em;
   line-height: 1;
-  color: #4dabf7;
+  color: var(--accent);
 }
 .reveal .start .step p {
   margin: 0.4em 0 0;
-  color: #eee8d5;
+  color: var(--ink);
   line-height: 1.3;
 }
 .reveal .start .arrow {
   align-self: center;
-  color: #4dabf7;
+  color: var(--accent);
 }
 .reveal p.thought {
   margin-top: 1.2em;
   font-size: 0.7em;
   font-weight: bold;
-  color: #eee8d5;
+  color: var(--ink);
+}
+
+/* Dracula paints bold text orange: inside the mock windows it keeps the window's own ink. */
+.reveal .pr b,
+.reveal .demo .issue b,
+.reveal .browser b {
+  color: inherit;
+}
+
+/* Code blocks sit on a card, in the deck's ink, so they read like the cards around them. */
+.reveal pre code {
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 0.6em 0.8em;
+}
+
+.reveal table.sandbox th {
+  white-space: nowrap;
 }

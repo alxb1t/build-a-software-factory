@@ -3,7 +3,7 @@ import Markdown from "reveal.js/plugin/markdown";
 import Notes from "reveal.js/plugin/notes";
 import "reveal.js/reset.css";
 import "reveal.js/reveal.css";
-import "reveal.js/theme/moon.css";
+import "reveal.js/theme/dracula.css";
 import "./style.css";
 import { renderDiagram, type DiagramConfig } from "./diagram";
 import { bugfixLine } from "./diagrams/bugfix-line";

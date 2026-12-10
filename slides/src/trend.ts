@@ -44,11 +44,12 @@ const metrics: Metric[] = [
 const W = 220;
 const H = 170;
 const plot = { left: 10, right: 10, top: 62, bottom: 22 };
-const ink = "#eee8d5";
-const muted = "#93a1a1";
-const mark = "#4dabf7";
-const alarm = "#ff8787";
-const surface = "#002b36";
+// The Dracula palette, as the deck: ink, muted, cyan, red, and the slide's background.
+const ink = "#f8f8f2";
+const muted = "#a9adc1";
+const mark = "#8be9fd";
+const alarm = "#ff5555";
+const surface = "#191919";
 
 function format(m: Metric, v: number): string {
   if (m.unit === "$") return `$${v.toFixed(2)}`;
