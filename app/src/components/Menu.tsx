@@ -5,6 +5,7 @@ import { addOne, type Cart, cartCount, cartLines, setQty } from "@/lib/cart";
 import type { Dish } from "@/lib/dishes";
 import type { MenuPage } from "@/lib/menu";
 import { SORT_OPTIONS, type SortKey } from "@/lib/sort";
+import { dishCount } from "@/lib/text";
 import { DishCard } from "./DishCard";
 import { CartPanel } from "./CartPanel";
 import { BagIcon, ChevronIcon, ClockIcon, LogoMark, SearchIcon } from "./icons";
@@ -95,7 +96,7 @@ export function Menu() {
         <section id="menu" aria-label="Menu" className="pt-5 sm:pt-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h2 aria-live="polite" className="text-[22px] font-extrabold leading-7 sm:text-heading sm:tracking-[-0.01em]">
-              {total} {total === 1 ? "dish" : "dishes"}
+              {dishCount(total)}
             </h2>
             <div className="flex items-center gap-3">
               <label htmlFor="dish-sort" className="sr-only text-[17px] font-semibold text-ink-700 sm:not-sr-only">

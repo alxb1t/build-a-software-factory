@@ -8,9 +8,8 @@ export type Dish = {
   description: string;
   /** Price in euro cents. Ignored when priceOnRequest is true. */
   priceCents: number;
-  /** Price before the discount, in cents. Set together with discountLabel. */
+  /** Price before the discount, in cents: the card shows the discount it makes. */
   oldPriceCents?: number;
-  discountLabel?: string; // e.g. "−20%"
   priceOnRequest?: boolean;
   outOfStock?: boolean;
   portion: string;
@@ -41,12 +40,12 @@ export const DISHES: Dish[] = [
   { id: "koulouri", photo: photo("koulouri"), rank: 3, category: "street", name: "Koulouri", greekName: "Κουλούρι", description: "Sesame ring, baked at dawn", priceCents: 120, portion: "1 piece", rating: 4.5, reviews: 640 },
   { id: "trigona", photo: photo("trigona"), rank: 4, category: "sweets", name: "Trigona Panoramatos", greekName: "Τρίγωνα Πανοράματος", description: "Phyllo cones, cool custard", priceCents: 280, portion: "2 pieces", rating: 4.9, reviews: 377 },
   { id: "frappe", photo: photo("frappe"), rank: 5, category: "drinks", name: "Frappé", greekName: "Φραπέ", description: "Whipped iced coffee", priceCents: 250, portion: "400 ml", rating: 4.6, reviews: 488 },
-  { id: "spanakopita", photo: photo("spanakopita"), rank: 6, category: "pies", name: "Spanakopita", greekName: "Σπανακόπιτα", description: "Spinach, feta and dill", priceCents: 280, oldPriceCents: 350, discountLabel: "−20%", portion: "1 piece", rating: 4.6, reviews: 198 },
+  { id: "spanakopita", photo: photo("spanakopita"), rank: 6, category: "pies", name: "Spanakopita", greekName: "Σπανακόπιτα", description: "Spinach, feta and dill", priceCents: 280, oldPriceCents: 350, portion: "1 piece", rating: 4.6, reviews: 198 },
   { id: "souvlaki-pita", photo: photo("souvlaki-pita"), rank: 7, category: "street", name: "Souvlaki pita", greekName: "Σουβλάκι πίτα", description: "Chicken skewer, tzatziki, onion", priceCents: 370, portion: "1 pita", rating: 4.6, reviews: 301 },
   { id: "bougatsa-cheese", photo: photo("bougatsa-cheese"), rank: 8, category: "pies", name: "Bougatsa with cheese", greekName: "Μπουγάτσα με τυρί", description: "Feta in buttery phyllo", priceCents: 320, portion: "1 piece", rating: 4.7, reviews: 286 },
   { id: "freddo", photo: photo("freddo"), rank: 9, category: "drinks", name: "Freddo espresso", greekName: "Φρέντο εσπρέσο", description: "Double espresso over ice", priceCents: 280, portion: "350 ml", rating: 4.7, reviews: 356 },
   { id: "loukoumades", photo: photo("loukoumades"), rank: 10, category: "sweets", name: "Loukoumades", greekName: "Λουκουμάδες", description: "Honey puffs with walnuts", priceCents: 450, portion: "12 pieces", rating: 4.7, reviews: 251, outOfStock: true },
-  { id: "greek-salad", photo: photo("greek-salad"), rank: 11, category: "salads", name: "Greek salad", greekName: "Χωριάτικη", description: "Tomato, cucumber, feta, olives", priceCents: 850, portion: "1 bowl", rating: 4.6, reviews: 229 },
+  { id: "greek-salad", photo: photo("greek-salad"), rank: 11, category: "salads", name: "Greek salad", greekName: "Χωριάτικη", description: "Tomato, cucumber, feta, olives", priceCents: 1050, portion: "1 bowl for two", rating: 4.6, reviews: 229 },
   { id: "galaktoboureko", photo: photo("galaktoboureko"), rank: 12, category: "sweets", name: "Galaktoboureko", greekName: "Γαλακτομπούρεκο", description: "Custard pie in syrup", priceCents: 380, portion: "1 piece", rating: 4.6, reviews: 182 },
   { id: "tyropita", photo: photo("tyropita"), rank: 13, category: "pies", name: "Tyropita", greekName: "Τυρόπιτα", description: "Golden, flaky cheese pie", priceCents: 280, portion: "1 piece", rating: 4.4, reviews: 164 },
   { id: "kalamaki", photo: photo("kalamaki"), rank: 14, category: "street", name: "Kalamaki", greekName: "Καλαμάκι", description: "Pork skewers, lemon, oregano", priceCents: 260, portion: "2 pieces", rating: 4.5, reviews: 147 },

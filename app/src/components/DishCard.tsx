@@ -1,6 +1,8 @@
 import Image from "next/image";
 import type { Dish } from "@/lib/dishes";
+import { discountLabel } from "@/lib/discount";
 import { formatPrice } from "@/lib/price";
+import { formatRating } from "@/lib/rating";
 import { HeartIcon, KoulouriMark, PlusIcon, StarIcon } from "./icons";
 
 type DishCardProps = {
@@ -27,7 +29,7 @@ export function DishCard({
   priority,
 }: DishCardProps) {
   const soldOut = !!dish.outOfStock;
-  const discounted = !!dish.discountLabel && !soldOut;
+  const discounted = dish.oldPriceCents !== undefined && !soldOut;
 
   return (
     <article className="flex h-full gap-3.5 rounded-[18px] border border-line bg-white p-2.5 shadow-card sm:flex-col sm:gap-0 sm:rounded-card sm:p-3">
@@ -57,7 +59,7 @@ export function DishCard({
               soldOut ? "bg-ink-900" : "bg-clay-600"
             }`}
           >
-            {soldOut ? "Out of stock" : dish.discountLabel}
+            {soldOut ? "Out of stock" : discountLabel(dish.oldPriceCents!, dish.priceCents)}
           </span>
         )}
 
@@ -92,7 +94,7 @@ export function DishCard({
 
         <p className="mt-1 flex items-center gap-1 text-sm leading-5 text-ink-700 sm:mt-2.5 sm:gap-1.5 sm:text-base sm:leading-[22px]">
           <StarIcon className="size-[15px] text-star-600 sm:size-[18px]" />
-          <strong className="font-extrabold text-ink-900">{dish.rating.toFixed(1)}</strong>
+          <strong className="font-extrabold text-ink-900">{formatRating(dish.rating)}</strong>
           <span aria-hidden="true">·</span>
           <span>{dish.reviews} reviews</span>
         </p>
