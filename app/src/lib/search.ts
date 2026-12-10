@@ -1,7 +1,7 @@
 import type { Dish } from "./dishes";
 
-/** Case- and accent-insensitive, so "frappe" finds "Frappé" and "μπουγατσα" finds "Μπουγάτσα". */
-export const fold = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("el");
+/** Case-insensitive, so "gyros" finds "Gyros". */
+export const fold = (s: string) => s.toLocaleLowerCase("el");
 
 /** The dishes whose name, Greek name or description holds the query; all of them for an empty query. */
 export function searchDishes(list: Dish[], query: string): Dish[] {

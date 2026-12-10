@@ -9,14 +9,6 @@ describe("searchDishes", () => {
     expect(names("GYROS")).toContain("Gyros pita");
   });
 
-  it("finds a dish without its accents", () => {
-    expect(names("frappe")).toContain("Frappé");
-  });
-
-  it("finds a dish by its Greek name, without accents or capitals", () => {
-    expect(names("μπουγατσα")).toEqual(["Bougatsa with cream", "Bougatsa with cheese"]);
-  });
-
   it("finds a dish by its description", () => {
     expect(names("sesame")).toEqual(["Koulouri"]);
   });
