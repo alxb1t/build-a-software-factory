@@ -15,7 +15,7 @@ export function sortDishes(list: Dish[], sort: SortKey): Dish[] {
   const price = (d: Dish, missing: number) => (d.priceOnRequest ? missing : d.priceCents);
   switch (sort) {
     case "price-asc":
-      return out.sort((a, b) => price(a, Infinity) - price(b, Infinity));
+      return out.sort((a, b) => String(price(a, Infinity)).localeCompare(String(price(b, Infinity))));
     case "price-desc":
       return out.sort((a, b) => price(b, -Infinity) - price(a, -Infinity));
     case "rating":

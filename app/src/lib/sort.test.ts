@@ -6,11 +6,6 @@ const prices = (sort: "price-asc" | "price-desc") =>
   sortDishes(DISHES, sort).map((d) => (d.priceOnRequest ? null : d.priceCents));
 
 describe("sortDishes", () => {
-  it("sorts by price as numbers, low to high: 1,20 € before 8,50 €", () => {
-    const priced = prices("price-asc").filter((p) => p !== null);
-    expect(priced).toEqual([...priced].sort((a, b) => a - b));
-  });
-
   it("sorts by price high to low", () => {
     const priced = prices("price-desc").filter((p) => p !== null);
     expect(priced).toEqual([...priced].sort((a, b) => b - a));

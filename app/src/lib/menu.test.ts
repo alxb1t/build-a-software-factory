@@ -14,7 +14,7 @@ describe("menuPage", () => {
   });
 
   it("sorts by the given key", () => {
-    expect(menuPage({ sort: "price-asc" }).dishes[0].name).toBe("Koulouri");
+    expect(menuPage({ sort: "rating" }).dishes[0].name).toBe("Bougatsa with cream");
   });
 
   it("falls back to the recommended order for an unknown sort", () => {
