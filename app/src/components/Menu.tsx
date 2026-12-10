@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { addOne, type Cart, cartCount, cartLines, setQty } from "@/lib/cart";
+import { addOne, type Cart, cartLines, setQty } from "@/lib/cart";
 import type { Dish } from "@/lib/dishes";
 import type { MenuPage } from "@/lib/menu";
 import { SORT_OPTIONS, type SortKey } from "@/lib/sort";
@@ -25,7 +25,7 @@ export function Menu() {
   const current = menu?.page ?? 1;
 
   const lines = cartLines(cart);
-  const count = cartCount(lines);
+  const count = lines.length;
 
   const addToCart = useCallback((dish: Dish) => setCart((c) => addOne(c, dish)), []);
   const changeQty = useCallback((id: string, qty: number) => setCart((c) => setQty(c, id, qty)), []);
