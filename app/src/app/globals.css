@@ -1,0 +1,74 @@
+@import "tailwindcss";
+/* Commissioner, a variable font with Latin and Greek by Kostas Bartsokas, served from the app itself. */
+@import "@fontsource-variable/commissioner";
+
+/*
+  Thessaloniki Bites · design tokens for Tailwind CSS v4.
+  Spacing uses Tailwind's default 4 px scale (p-3 = 12 px, gap-5 = 20 px, ...).
+  Every colour pair used for text passes WCAG AA (see the Tokens board).
+*/
+@theme {
+  --font-sans: "Commissioner Variable", system-ui, sans-serif;
+
+  /* Neutrals */
+  --color-cream-50: #fbf6ec;   /* page ground */
+  --color-sand-100: #f4ecdd;   /* no-photo fill, close button, selected option */
+  --color-sand-150: #eee7da;   /* disabled fill */
+  --color-line: #efe6d6;       /* card border, dividers */
+  --color-sand-200: #e9dfcc;   /* control borders */
+  --color-sand-300: #d9cbb2;   /* fallback ring, sheet grabber */
+  --color-ink-500: #6b5f51;    /* greek names, meta (6.2:1 on white) */
+  --color-ink-700: #4a4036;    /* secondary text (10:1) */
+  --color-ink-900: #1e1913;    /* text (17:1) */
+
+  /* Brand + status */
+  --color-sea-800: #08474a;    /* primary pressed */
+  --color-sea-700: #0c5a5e;    /* primary, Add, current page (white text 8:1) */
+  --color-sea-100: #d6eae8;    /* focus ring, drinks tint */
+  --color-honey-400: #f2b33d;  /* cart badge, selected chip (ink text 9.4:1) */
+  --color-honey-100: #fbeacb;  /* hero strip */
+  --color-star-600: #c98410;   /* rating star (icon only) */
+  --color-clay-600: #b3431f;   /* discount, favourite on (white text 5.6:1) */
+
+  /* Category tints (photo stand-ins, cart thumbnails) */
+  --color-pies: #f6e5bf;    --color-pies-ink: #8a5a12;
+  --color-street: #f4d6c6;  --color-street-ink: #93401f;
+  --color-sweets: #f6dcdf;  --color-sweets-ink: #9a3b4e;
+  --color-drinks: #d6eae8;  --color-drinks-ink: #0c5a5e;
+  --color-salads: #e1ead0;  --color-salads-ink: #4d6a22;
+
+  /* Type scale (size / line height / weight) */
+  --text-display: 34px;     --text-display--line-height: 40px;    --text-display--font-weight: 800;
+  --text-price: 30px;       --text-price--line-height: 34px;      --text-price--font-weight: 800;
+  --text-heading: 28px;     --text-heading--line-height: 34px;    --text-heading--font-weight: 800;
+  --text-card-title: 22px;  --text-card-title--line-height: 28px; --text-card-title--font-weight: 800;
+  --text-label-lg: 18px;    --text-label-lg--line-height: 24px;   --text-label-lg--font-weight: 800;
+  --text-body-lg: 18px;     --text-body-lg--line-height: 27px;
+  --text-body: 16px;        --text-body--line-height: 24px;
+  --text-greek: 16px;       --text-greek--line-height: 22px;      --text-greek--font-weight: 500;
+  --text-meta: 15px;        --text-meta--line-height: 22px;
+
+  /* Radii */
+  --radius-thumb: 10px;
+  --radius-control: 14px;
+  --radius-photo: 14px;
+  --radius-card: 20px;
+  --radius-hero: 24px;
+
+  /* Shadows (ink-900 based) */
+  --shadow-card: 0 1px 2px rgb(30 25 19 / 0.06), 0 6px 20px rgb(30 25 19 / 0.06);
+  --shadow-float: 0 2px 8px rgb(30 25 19 / 0.16);
+  --shadow-panel: -24px 0 64px rgb(30 25 19 / 0.22);
+  --shadow-sheet: 0 -16px 48px rgb(30 25 19 / 0.22);
+  --shadow-cta: 0 8px 24px rgb(12 90 94 / 0.3);
+}
+
+html {
+  background: var(--color-cream-50);
+  color: var(--color-ink-900);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-sea-700);
+  outline-offset: 2px;
+}

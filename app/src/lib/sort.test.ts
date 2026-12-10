@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { DISHES } from "./dishes";
+import { sortDishes } from "./sort";
+
+const prices = (sort: "price-asc" | "price-desc") =>
+  sortDishes(DISHES, sort).map((d) => (d.priceOnRequest ? null : d.priceCents));
+
+describe("sortDishes", () => {
+  it("sorts by price as numbers, low to high: 1,20 € before 8,50 €", () => {
+    const priced = prices("price-asc").filter((p) => p !== null);
+    expect(priced).toEqual([...priced].sort((a, b) => a - b));
+  });
+
+  it("sorts by price high to low", () => {
+    const priced = prices("price-desc").filter((p) => p !== null);
+    expect(priced).toEqual([...priced].sort((a, b) => b - a));
+  });
+
+  it("puts a dish with its price on request last, both ways", () => {
+    expect(prices("price-asc").at(-1)).toBeNull();
+    expect(prices("price-desc").at(-1)).toBeNull();
+  });
+
+  it("sorts by rating, the most reviews first on a tie", () => {
+    const sorted = sortDishes(DISHES, "rating");
+    for (let i = 1; i < sorted.length; i++) {
+      const [a, b] = [sorted[i - 1], sorted[i]];
+      expect(a.rating > b.rating || (a.rating === b.rating && a.reviews >= b.reviews)).toBe(true);
+    }
+  });
+
+  it("keeps the recommended order by rank", () => {
+    expect(sortDishes(DISHES, "recommended").map((d) => d.rank)).toEqual(DISHES.map((_, i) => i + 1));
+  });
+
+  it("does not change the list it is given", () => {
+    const before = DISHES.map((d) => d.id);
+    sortDishes(DISHES, "price-desc");
+    expect(DISHES.map((d) => d.id)).toEqual(before);
+  });
+});
