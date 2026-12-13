@@ -8,9 +8,9 @@ export const cartLines = (cart: Cart): CartLine[] => Object.values(cart).filter(
 
 export const cartCount = (lines: CartLine[]) => lines.reduce((n, l) => n + l.qty, 0);
 
-/** The subtotal in cents; a dish with its price on request adds nothing until it is priced. */
+/** The subtotal in cents, counting each dish by its quantity; a dish with its price on request adds nothing until it is priced. */
 export const subtotal = (lines: CartLine[]) =>
-  lines.reduce((sum, l) => sum + (l.dish.priceOnRequest ? 0 : l.dish.priceCents), 0);
+  lines.reduce((sum, l) => sum + (l.dish.priceOnRequest ? 0 : l.dish.priceCents * l.qty), 0);
 
 export const addOne = (cart: Cart, dish: Dish): Cart => ({
   ...cart,

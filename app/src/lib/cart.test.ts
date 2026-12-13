@@ -26,4 +26,16 @@ describe("the cart", () => {
   it("adds nothing to the subtotal for a dish with its price on request", () => {
     expect(subtotal(cartLines(withItems("tsipouro", "tsipouro")))).toBe(0);
   });
+
+  it("counts two of a dish twice in the subtotal", () => {
+    expect(subtotal(cartLines(withItems("gyros-pita", "gyros-pita")))).toBe(780);
+  });
+
+  it("adds up mixed lines by quantity", () => {
+    expect(subtotal(cartLines(withItems("koulouri", "koulouri", "frappe")))).toBe(490);
+  });
+
+  it("adds only the priced dishes beside one with its price on request", () => {
+    expect(subtotal(cartLines(withItems("tsipouro", "tsipouro", "koulouri")))).toBe(120);
+  });
 });
