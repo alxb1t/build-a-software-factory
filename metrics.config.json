@@ -1,0 +1,6 @@
+{
+  "code": ["app/src"],
+  "testFile": "(^|/)__tests__/|\\.test\\.(ts|tsx)$",
+  "extensions": [".ts", ".tsx"],
+  "vitest": "app"
+}

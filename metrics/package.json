@@ -1,0 +1,28 @@
+{
+  "name": "change-impact",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prints the change impact of a branch, as markdown for a pull request's description.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "impact": "tsx src/block.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "tsc --noEmit -p tsconfig.json && vitest run"
+  },
+  "dependencies": {
+    "eslint": "9.39.5",
+    "eslint-plugin-sonarjs": "4.2.3",
+    "jscpd": "5.4.3",
+    "tsx": "^4.23.9",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "8.74.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.3",
+    "@vitest/coverage-v8": "^5.1.2",
+    "vitest": "^5.1.2"
+  }
+}
