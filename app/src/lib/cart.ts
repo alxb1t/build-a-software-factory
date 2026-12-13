@@ -25,3 +25,26 @@ export function setQty(cart: Cart, id: string, qty: number): Cart {
   else next[id] = { ...line, qty };
   return next;
 }
+
+export const saveCart = (cart: Cart): string =>
+  JSON.stringify(cartLines(cart).map((l) => ({ id: l.dish.id, qty: l.qty })));
+
+const parse = (saved: string): unknown => {
+  try {
+    return JSON.parse(saved);
+  } catch {
+    return null;
+  }
+};
+
+export function restoreCart(saved: string | null, menu: readonly Dish[]): Cart {
+  const cart: Cart = {};
+  const entries = saved === null ? null : parse(saved);
+  if (!Array.isArray(entries)) return cart;
+  for (const entry of entries) {
+    const { id, qty } = Object(entry);
+    const dish = menu.find((d) => d.id === id);
+    if (dish && Number.isInteger(qty) && qty > 0) cart[dish.id] = { dish, qty };
+  }
+  return cart;
+}
