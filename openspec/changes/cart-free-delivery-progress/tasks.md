@@ -1,7 +1,7 @@
 ## 1. The subtotal counts each dish by its quantity
 model: sonnet
-- [ ] 1.1 A failing test: scenarios "Two of a dish count twice", "Mixed lines add up by quantity" and "A dish with its price on request adds nothing" of the requirement "Subtotal counts quantity", in `app/src/lib/cart.test.ts`, built with the file's `withItems` helper and dishes from `DISHES` (`gyros-pita` 390, `koulouri` 120, `frappe` 250, `tsipouro` on request); keep the tests already there
-- [ ] 1.2 In `app/src/lib/cart.ts`, make `subtotal` add `l.dish.priceCents * l.qty` for each line, and 0 for a line whose dish has `priceOnRequest`; keep its signature `(lines: CartLine[]) => number` and update its doc comment to say it counts quantity
+- [x] 1.1 A failing test: scenarios "Two of a dish count twice", "Mixed lines add up by quantity" and "A dish with its price on request adds nothing" of the requirement "Subtotal counts quantity", in `app/src/lib/cart.test.ts`, built with the file's `withItems` helper and dishes from `DISHES` (`gyros-pita` 390, `koulouri` 120, `frappe` 250, `tsipouro` on request); keep the tests already there
+- [x] 1.2 In `app/src/lib/cart.ts`, make `subtotal` add `l.dish.priceCents * l.qty` for each line, and 0 for a line whose dish has `priceOnRequest`; keep its signature `(lines: CartLine[]) => number` and update its doc comment to say it counts quantity
 
 ## 2. Work out the distance to free delivery
 model: opus
