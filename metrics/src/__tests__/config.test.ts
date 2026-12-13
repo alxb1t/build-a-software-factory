@@ -44,6 +44,11 @@ describe("readConfig", () => {
     expect(readConfig(tree.root)).toEqual(rest);
   });
 
+  it("reads the tsconfig when the config names one", () => {
+    tree.write("metrics.config.json", JSON.stringify({ ...CONFIG, tsconfig: "app/tsconfig.json" }));
+    expect(readConfig(tree.root)).toEqual({ ...CONFIG, tsconfig: "app/tsconfig.json" });
+  });
+
   it("says what is missing or wrong", () => {
     expect(() => readConfig(tree.root)).toThrow(ImpactError);
     expect(() => readConfig(tree.root)).toThrow("metrics.config.json is missing");
@@ -55,6 +60,8 @@ describe("readConfig", () => {
     expect(() => readConfig(tree.root)).toThrow('"extensions" must list');
     tree.write("metrics.config.json", JSON.stringify({ ...CONFIG, vitest: false }));
     expect(() => readConfig(tree.root)).toThrow('"vitest" must be');
+    tree.write("metrics.config.json", JSON.stringify({ ...CONFIG, tsconfig: 1 }));
+    expect(() => readConfig(tree.root)).toThrow('"tsconfig" must be');
   });
 });
 

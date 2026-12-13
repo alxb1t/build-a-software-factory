@@ -1,4 +1,5 @@
 import type { Config } from "./config.js";
+import { type Coupling, scanCoupling } from "./coupling.js";
 import { type Duplication, scanDuplication } from "./duplication.js";
 import { type FileMetrics, type FunctionMetrics, type FunctionScan, scanFunctions } from "./functions.js";
 import { sourceFiles } from "./repo.js";
@@ -32,6 +33,10 @@ export interface Measured {
   files: FileMetrics[];
   /** Files the parser refused: their functions are missing. Empty in a measure that is to be trusted. */
   parseErrors: string[];
+  /** The production imports; undefined when the config names no tsconfig, null when dependency-cruiser failed. */
+  coupling: Coupling | null | undefined;
+  /** Why a measure is missing, a line each. */
+  notes: string[];
 }
 
 const sum = <T>(items: readonly T[], value: (item: T) => number): number => items.reduce((total, item) => total + value(item), 0);
@@ -68,11 +73,25 @@ export const measureTree = async (root: string, config: Config, out: string, log
     production: scanDuplication("production", files.production, root, out),
     tests: scanDuplication("tests", files.tests, root, out),
   }));
+  const notes: string[] = [];
+  let coupling: Coupling | null | undefined;
+  if (config.tsconfig !== undefined) {
+    coupling = await step("coupling", () => {
+      try {
+        return scanCoupling(root, config, files.production);
+      } catch (error) {
+        notes.push(`no coupling: ${(error as Error).message}`);
+        return null;
+      }
+    });
+  }
   return {
     production: totalsOf(production, duplication.production, scanSuppressions(files.production, root)),
     tests: totalsOf(tests, duplication.tests, scanSuppressions(files.tests, root)),
     functions: production.functions,
     files: production.files,
     parseErrors: [...production.parseErrors, ...tests.parseErrors],
+    coupling,
+    notes,
   };
 };

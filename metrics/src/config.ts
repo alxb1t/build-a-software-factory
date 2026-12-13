@@ -14,6 +14,8 @@ export interface Config {
   extensions: string[];
   /** The folder whose own vitest runs the tests, with coverage. Without it the block has no coverage. */
   vitest?: string;
+  /** The tsconfig whose paths resolve the code's imports, from the root. Without it the block has no coupling. */
+  tsconfig?: string;
 }
 
 /** A fault the person running the command can mend: the command prints it and exits 1. */
@@ -30,7 +32,14 @@ export const readConfig = (root: string): Config => {
   if (typeof config.testFile !== "string") throw new ImpactError(`${CONFIG_FILE}: "testFile" must be a regular expression`);
   if (!isStrings(config.extensions)) throw new ImpactError(`${CONFIG_FILE}: "extensions" must list the extensions to read, such as ".ts"`);
   if (config.vitest !== undefined && typeof config.vitest !== "string") throw new ImpactError(`${CONFIG_FILE}: "vitest" must be a folder`);
-  return { code: config.code, testFile: config.testFile, extensions: config.extensions, ...(config.vitest === undefined ? {} : { vitest: config.vitest }) };
+  if (config.tsconfig !== undefined && typeof config.tsconfig !== "string") throw new ImpactError(`${CONFIG_FILE}: "tsconfig" must be a file`);
+  return {
+    code: config.code,
+    testFile: config.testFile,
+    extensions: config.extensions,
+    ...(config.vitest === undefined ? {} : { vitest: config.vitest }),
+    ...(config.tsconfig === undefined ? {} : { tsconfig: config.tsconfig }),
+  };
 };
 
 export type CodeSet = "production" | "tests";

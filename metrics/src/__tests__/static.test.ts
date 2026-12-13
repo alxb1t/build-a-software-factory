@@ -127,6 +127,17 @@ describe("measureTree", () => {
     expect(existsSync(join(out, "duplication-production", "jscpd-report.json"))).toBe(true);
   });
 
+  it("leaves coupling out when the config names no tsconfig, measures it when it does, and says why when it cannot", async () => {
+    const out = join(repo.root, "reports");
+    expect((await measureTree(repo.root, CONFIG, out)).coupling).toBeUndefined();
+    repo.write("tsconfig.json", JSON.stringify({ compilerOptions: { jsx: "react-jsx", strict: true }, include: ["src"] }));
+    // `Main.tsx` imports `logic.ts`, which imports `helper.ts`: two imports over three modules; the test's import does not count.
+    expect(await measureTree(repo.root, { ...CONFIG, tsconfig: "tsconfig.json" }, out)).toMatchObject({ coupling: { modules: 3, cycles: 0, meanFanOut: 0.67 }, notes: [] });
+    const missing = await measureTree(repo.root, { ...CONFIG, tsconfig: "missing.json" }, out);
+    expect(missing.coupling).toBeNull();
+    expect(missing.notes).toEqual([expect.stringMatching(/^no coupling: dependency-cruiser printed no report/u)]);
+  });
+
   it("gives the same result twice", async () => {
     const out = join(repo.root, "reports");
     expect(await measureTree(repo.root, CONFIG, out)).toEqual(await measureTree(repo.root, CONFIG, out));
