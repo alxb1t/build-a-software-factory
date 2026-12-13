@@ -2,22 +2,43 @@
   "name": "thessaloniki-bites",
   "defaultBranch": "main",
   "gate": {
-    "phase": ["cd app && npm run check", "cd app && npm test"],
-    "whole": ["cd app && npm run check", "cd app && npm test", "cd app && npm run build"]
+    "phase": [
+      "cd app && npm run check",
+      "cd app && npm test"
+    ],
+    "whole": [
+      "cd app && npm run check",
+      "cd app && npm test",
+      "cd app && npm run build"
+    ]
   },
   "test": {
     "files": "^app/src/.*\\.test\\.tsx?$",
     "command": "npx --prefix app vitest run --root app {files}"
   },
   "spec": {
-    "dir": "openspec/changes",
-    "validate": "OPENSPEC_TELEMETRY=0 npx --prefix app openspec validate {change} --strict --no-interactive"
+    "dir": "app/openspec/changes",
+    "validate": "cd app && OPENSPEC_TELEMETRY=0 npx openspec validate {change} --strict --no-interactive"
   },
   "evidence": [
-    { "title": "Change impact", "command": "npm --prefix metrics run impact" }
+    {
+      "title": "Change impact",
+      "command": "npm --prefix metrics run impact"
+    }
   ],
-  "models": { "fx-cut": "opus", "fx-build": "sonnet", "fx-simplify": "sonnet", "fx-converge": "opus", "fx-fix": "sonnet", "escalate": "opus" },
+  "models": {
+    "fx-cut": "opus",
+    "fx-build": "sonnet",
+    "fx-simplify": "sonnet",
+    "fx-converge": "opus",
+    "fx-fix": "sonnet",
+    "escalate": "opus"
+  },
   "merge": "none",
-  "commit": { "attribution": false },
-  "pr": { "link": "Refs" }
+  "commit": {
+    "attribution": false
+  },
+  "pr": {
+    "link": "Refs"
+  }
 }
