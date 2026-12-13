@@ -9,6 +9,10 @@ import { ensureDir } from "./repo.js";
 export interface SuiteRun {
   tests: number;
   failed: number;
+  skipped: number;
+  todo: number;
+  /** The run's wall-clock time with coverage on, to a tenth of a second. Noisy: a few tenths either way mean nothing. */
+  seconds: number;
   /** vitest's `coverage-final.json`: each file's statements and how often each ran. */
   coverage: CoverageReport;
 }
@@ -17,6 +21,8 @@ export interface SuiteRun {
 export interface VitestReport {
   numTotalTests: number;
   numFailedTests: number;
+  numPendingTests: number;
+  numTodoTests: number;
 }
 
 /**
@@ -38,6 +44,7 @@ export const runSuite = (root: string, config: Config, out: string, log: (line: 
   rmSync(coverageDir, { recursive: true, force: true });
   rmSync(report, { force: true });
   ensureDir(out);
+  const started = Date.now();
   // Every file of the measured folders is in the report, a file no test loads with no statement run.
   const include = config.code.flatMap((folder) => config.extensions.map((extension) => `--coverage.include=${relative(cwd, join(root, folder))}/**/*${extension}`));
   const run = spawnSync(
@@ -55,6 +62,7 @@ export const runSuite = (root: string, config: Config, out: string, log: (line: 
     ],
     { cwd, stdio: ["ignore", "ignore", "pipe"], encoding: "utf8", maxBuffer: 512 * 1024 * 1024 },
   );
+  const seconds = Math.round((Date.now() - started) / 100) / 10;
   const finalJson = join(coverageDir, "coverage-final.json");
   if (!existsSync(finalJson) || !existsSync(report)) {
     const said = (run.error?.message ?? run.stderr ?? "").trim().split("\n").slice(0, 8).join(" | ");
@@ -62,5 +70,12 @@ export const runSuite = (root: string, config: Config, out: string, log: (line: 
     return null;
   }
   const counts = JSON.parse(readFileSync(report, "utf8")) as VitestReport;
-  return { tests: counts.numTotalTests, failed: counts.numFailedTests, coverage: JSON.parse(readFileSync(finalJson, "utf8")) as CoverageReport };
+  return {
+    tests: counts.numTotalTests,
+    failed: counts.numFailedTests,
+    skipped: counts.numPendingTests,
+    todo: counts.numTodoTests,
+    seconds,
+    coverage: JSON.parse(readFileSync(finalJson, "utf8")) as CoverageReport,
+  };
 };

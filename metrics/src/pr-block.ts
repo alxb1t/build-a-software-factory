@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { changedCoverageOf, lineCoverageOf, readChanges, sizeOf } from "./changed-lines.js";
 import { type Config, ImpactError, readConfig, splitSources } from "./config.js";
+import { scanHotspots, topHotspots } from "./hotspots.js";
 import { renderBlock, renderNoChange, type Side, touchedOf } from "./impact.js";
 import { defaultBranch, gitIn, outDir, ROOT } from "./repo.js";
 import { measureTree } from "./static.js";
@@ -32,20 +33,31 @@ const withCheckout = async <T>(root: string, commit: string, use: (dir: string) 
   }
 };
 
-/** The whole project of the working tree at `root`: its totals, its functions and files, and its test run. */
-const measureSide = async (root: string, config: Config, out: string, log: (line: string) => void) => {
+/**
+ * The whole project of the working tree at `root`: its totals, its functions and files, its hotspots at `commit` (the
+ * commit the tree is checked out at), and its test run.
+ */
+const measureSide = async (root: string, commit: string, config: Config, out: string, log: (line: string) => void) => {
   const measured = await measureTree(root, config, out, log);
   if (measured.parseErrors.length > 0) log(`the parser refused ${measured.parseErrors.join(", ")}: their functions are not counted`);
-  const started = Date.now();
-  const suite = runSuite(root, config, out, log);
-  if (suite !== null) log(`tests with coverage: ${((Date.now() - started) / 1000).toFixed(1)}s`);
+  const hotspots = scanHotspots(root, commit, config.code, measured.files);
+  const notes = [...measured.notes];
+  const suite = runSuite(root, config, out, (line) => {
+    notes.push(line);
+    log(line);
+  });
+  if (suite !== null) log(`tests with coverage: ${suite.seconds.toFixed(1)}s`);
+  if (suite === null && config.vitest === undefined) notes.push('no test run: the config names no "vitest"');
   const side: Side = {
     production: measured.production,
     tests: measured.tests,
     coverage: suite === null ? null : lineCoverageOf(splitSources(measured.files.map((file) => file.file), config).production, suite.coverage, root),
-    suite: suite === null ? null : { tests: suite.tests, failed: suite.failed },
+    suite: suite === null ? null : { tests: suite.tests, failed: suite.failed, skipped: suite.skipped, todo: suite.todo, seconds: suite.seconds },
+    coupling: measured.coupling,
+    notes,
   };
-  return { side, tree: { functions: measured.functions, files: measured.files }, coverage: suite?.coverage ?? null };
+  const top = new Set(topHotspots(hotspots).map((hotspot) => hotspot.file));
+  return { side, hotspots, tree: { functions: measured.functions, files: measured.files, hotspots: top }, coverage: suite?.coverage ?? null };
 };
 
 /**
@@ -69,7 +81,7 @@ export const makeBlock = async ({ root = ROOT, log = () => {} }: BlockOptions = 
 
   const out = outDir(root);
   log("measuring the head");
-  const headSide = await measureSide(root, config, out, log);
+  const headSide = await measureSide(root, head, config, out, log);
   log(`measuring the base ${base.slice(0, 7)}`);
   const baseSide = await withCheckout(root, base, async (dir) => {
     // The base runs its tests with the dependencies the head installed.
@@ -77,7 +89,7 @@ export const makeBlock = async ({ root = ROOT, log = () => {} }: BlockOptions = 
     if (modules !== null && existsSync(join(root, modules)) && existsSync(join(dir, config.vitest ?? "", "package.json"))) {
       symlinkSync(join(root, modules), join(dir, modules));
     }
-    return measureSide(dir, config, join(out, "base"), log);
+    return measureSide(dir, base, config, join(out, "base"), log);
   });
   return renderBlock({
     base,
@@ -88,5 +100,6 @@ export const makeBlock = async ({ root = ROOT, log = () => {} }: BlockOptions = 
     changedCoverage: headSide.coverage === null ? null : changedCoverageOf(changes.added, headSide.coverage, root, config),
     sides: { base: baseSide.side, head: headSide.side },
     touched: touchedOf(changes, baseSide.tree, headSide.tree, config),
+    hotspots: headSide.hotspots,
   });
 };

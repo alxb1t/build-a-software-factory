@@ -20,8 +20,9 @@ describe("runSuite, in a project of two modules and four test cases", () => {
     project.remove();
   });
 
-  it("counts the cases, and those that failed", () => {
-    expect(ran).toMatchObject({ tests: 4, failed: 1 });
+  it("counts the cases, those that failed, the one skipped and the one to do, and times the run", () => {
+    expect(ran).toMatchObject({ tests: 4, failed: 1, skipped: 1, todo: 1 });
+    expect(ran?.seconds).toBeGreaterThan(0);
     expect(said).toEqual([]);
   });
 

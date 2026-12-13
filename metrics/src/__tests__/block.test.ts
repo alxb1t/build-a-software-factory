@@ -43,7 +43,7 @@ describe("the impact command, on a branch that adds a function of 200 lines and 
 
   it("exits 0, writes only the block on stdout, and says its steps on stderr", () => {
     expect(block.status).toBe(0);
-    expect(block.stdout.startsWith("### Change impact\n")).toBe(true);
+    expect(block.stdout.startsWith("Head `")).toBe(true);
     expect(block.stderr).toContain(`measuring the base ${base.slice(0, 7)}`);
     expect(block.stderr).toContain("tests with coverage:");
   });
@@ -64,7 +64,19 @@ describe("the impact command, on a branch that adds a function of 200 lines and 
     expect(block.stdout).toContain("| Longest function (lines) | 6 | 200 | +194 |");
     // At base 4 of the 8 lines of `logic.ts` and `main.ts` ran; at head 5 of 208, with the 199 lines of `big` that none ran.
     expect(block.stdout).toContain("| Line coverage of production code | 50% | 2.4% | -47.6% |");
-    expect(block.stdout).not.toContain("| Tests |");
+    expect(block.stdout).toContain("| Tests | 4 | 4 | — |");
+    expect(block.stdout).toContain("| Tests skipped or to do | 2 | 2 | — |");
+    expect(block.stdout).toMatch(/\| Test suite time, with coverage \| [\d.]+ s \| [\d.]+ s \| /u);
+    expect(block.stdout).toContain("| Coverage of the changed lines | n/a | 1% |  |");
+  });
+
+  it("leaves the coupling rows out, as the config names no tsconfig", () => {
+    expect(block.stdout).not.toContain("**Coupling**");
+  });
+
+  it("marks whether a touched file is a hotspot, and says the two commits are too little history to name them", () => {
+    expect(block.stdout).toContain("| `src/a/logic.ts` | 9 → 10 | 2 | 1 | no |");
+    expect(block.stdout).toContain("Too little history to name hotspots: 2 commits changed the code in the 90 days before the head's commit, and it takes 5.");
   });
 
   it("lists the new function with its length, and the changed one before and after", () => {
@@ -78,8 +90,9 @@ describe("the impact command, on a branch that adds a function of 200 lines and 
     expect(project.git("status", "--porcelain")).toBe("");
   });
 
-  it("gives the same block from the function the command calls", async () => {
-    expect(await makeBlock({ root: project.root })).toBe(block.stdout);
+  it("gives the same block from the function the command calls, but for the suite's time, which is never the same twice", async () => {
+    const untimed = (text: string): string => text.replace(/\| Test suite time, with coverage \|.*\|\n/u, "");
+    expect(untimed(await makeBlock({ root: project.root }))).toBe(untimed(block.stdout));
   });
 
   it("measures an uncommitted change with the head, and says so", () => {
