@@ -26,6 +26,9 @@ export function Menu() {
   useEffect(() => {
     sync.current = cartSync(window.localStorage, DISHES);
     setCart(sync.current.load());
+    return () => {
+      sync.current = null;
+    };
   }, []);
   // Demo adds here: const [category, setCategory] = useState<Category | "all">("all");
 
