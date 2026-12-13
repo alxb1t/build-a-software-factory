@@ -1,0 +1,48 @@
+// What a station is handed: the whole prompt text, built from its parts and nothing else.
+import { CHANGE_ID } from "./change.ts";
+import { SIMPLIFY } from "./simplify.ts";
+export type InputParts = {
+  prose: string;
+  issue: string;
+  line: string;
+  station: string;
+  phase?: { id: string; title: string; detail: string; proof?: "test" | "none" };
+  work?: { title: string; brief: string };
+  branch: string;
+  base: string;
+  from?: string;
+  gate: string[];
+  rules: string[];
+  repoRules?: string[];
+  rejected?: string;
+  cut?: { brief: string; dir: string };
+  extra?: string[];
+  outcomePath: string;
+};
+
+export function buildInput(p: InputParts): string {
+  const list = (items: string[]) => items.map((item) => `- ${item}`).join("\n");
+  return [
+    p.prose.trim(),
+    "## Input",
+    `Run: issue ${p.issue} on line ${p.line}`,
+    p.phase ? `Station: ${p.station}, phase ${p.phase.id}: ${p.phase.title}` : `Station: ${p.station}`,
+    p.phase?.detail,
+    p.phase?.proof && (p.phase.proof === "test" ? "Proof: this phase needs a test that fails without its change" : "Proof: none, this phase needs no test"),
+    p.work && `### Work order: ${p.work.title}`,
+    p.work?.brief,
+    p.cut && `### The issue\n\n${p.cut.brief.trim()}`,
+    p.cut && `The change goes in \`${p.cut.dir}/<id>/\`: proposal.md, tasks.md and at least one specs/<capability>/spec.md. Its id matches \`${CHANGE_ID.source}\`; name it in the outcome's \`data.change\`.`,
+    `Base commit: ${p.base}\nBranch: ${p.branch}`,
+    p.station === SIMPLIFY && `The change to simplify starts from commit ${p.from ?? p.base}: git diff ${p.from ?? p.base}..HEAD`,
+    ...(p.extra ?? []),
+    `### Checks you can run, the same the script runs\n\n${list(p.gate.map((c) => `\`${c}\``))}`,
+    p.rules.length > 0 && `### Rules the script holds the result to\n\n${list(p.rules)}`,
+    p.repoRules && p.repoRules.length > 0 && `### Rules of this repository\n\n${list(p.repoRules)}`,
+    p.rejected && `### Your last attempt was rejected\n\n${p.rejected}\n\nFix what is listed, then finish the job.`,
+    "### Outcome",
+    `When the job is finished, or you cannot go on, write one JSON object to \`${p.outcomePath}\`:`,
+    `{"station": "${p.station}", "status": "done" | "halt" | "ask", "why": "<one line>", "data": {}}`,
+    "Use halt when a person must act, and ask when you need a person's answer. Write nothing else there.",
+  ].filter((part) => typeof part === "string" && part !== "").join("\n\n");
+}
