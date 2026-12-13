@@ -5,6 +5,7 @@ import type { CartLine } from "@/lib/cart";
 import { cartCount, subtotal as cartSubtotal } from "@/lib/cart";
 import type { Dish } from "@/lib/dishes";
 import { formatPrice } from "@/lib/price";
+import { FreeDeliveryNote } from "./FreeDeliveryNote";
 import { ArrowIcon, CloseIcon, MinusIcon, PlusIcon } from "./icons";
 
 type CartPanelProps = {
@@ -119,6 +120,9 @@ export function CartPanel({ open, lines, onClose, onChangeQty }: CartPanelProps)
             </ul>
 
             <footer className="flex flex-col gap-1.5 border-t border-line px-5 pb-6 pt-4 sm:px-7 sm:pb-7 sm:pt-5">
+              <div className="mb-2">
+                <FreeDeliveryNote subtotalCents={subtotal} />
+              </div>
               <div className="flex items-baseline justify-between gap-4">
                 <span className="text-[17px] font-bold sm:text-[19px]">Subtotal</span>
                 <span className="text-[26px] font-extrabold leading-8 tabular-nums sm:text-[30px] sm:leading-9">
