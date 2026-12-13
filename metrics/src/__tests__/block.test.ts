@@ -124,7 +124,7 @@ describe("the impact command, on other changes", () => {
     project.commit("test");
     const only = run(project);
     expect(only.status).toBe(0);
-    expect(only.stdout).toContain("- **Changed lines covered by tests:** none to cover (no changed production line holds a statement)");
+    expect(only.stdout).toContain("- **Changed lines covered by tests:** none to cover (no production line added or changed)");
     expect(only.stdout).toContain("- **Complexity of the functions touched:** no function touched");
     expect(only.stdout).toContain("- **Size: +0 -0 production lines, +7 -0 test lines**");
     expect(only.stdout).toContain("| Tests | 4 | 5 | +1 |");

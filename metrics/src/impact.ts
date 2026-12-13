@@ -221,6 +221,7 @@ export interface BlockInput {
 const leadOf = ({ size, changedCoverage, sides, touched }: BlockInput): string[] => {
   const lines: string[] = [];
   if (changedCoverage === null) lines.push("- **Changed lines covered by tests:** not measured (no test run)");
+  else if (size.production.added === 0) lines.push("- **Changed lines covered by tests:** none to cover (no production line added or changed)");
   else if (changedCoverage.lines.total === 0) lines.push("- **Changed lines covered by tests:** none to cover (no changed production line holds a statement)");
   else {
     const { total, covered, pct } = changedCoverage.lines;
