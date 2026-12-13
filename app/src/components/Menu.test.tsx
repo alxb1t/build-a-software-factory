@@ -87,3 +87,17 @@ describe("the menu page", () => {
     expect(loadCart(localStorage, DISHES)).toEqual({ koulouri: { dish: koulouri, qty: 2 } });
   });
 });
+
+describe("the menu page in a browser that blocks site data", () => {
+  it("mounts with an empty cart when touching window.localStorage throws", () => {
+    hooks.slots = [];
+    vi.stubGlobal("window", {
+      get localStorage(): Storage {
+        throw new DOMException("denied", "SecurityError");
+      },
+    });
+    vi.stubGlobal("fetch", () => new Promise(() => {}));
+
+    expect(mountInStrictMode).not.toThrow();
+  });
+});

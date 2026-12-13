@@ -24,7 +24,7 @@ export function Menu() {
   }, [cart]);
 
   useEffect(() => {
-    sync.current = cartSync(window.localStorage, DISHES);
+    sync.current = cartSync(browserStorage(), DISHES);
     setCart(sync.current.load());
     return () => {
       sync.current = null;
@@ -183,6 +183,14 @@ export function Menu() {
       <CartPanel open={cartOpen} lines={lines} onClose={closeCart} onChangeQty={changeQty} />
     </div>
   );
+}
+
+function browserStorage(): Storage | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
 }
 
 /** One page of the menu from GET /api/dishes; null until the first answer. */
