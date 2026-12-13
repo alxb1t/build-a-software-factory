@@ -5,8 +5,8 @@ model: sonnet
 
 ## 2. Work out the distance to free delivery
 model: opus
-- [ ] 2.1 A failing test: scenarios "Below the threshold", "Exactly at the threshold", "Above the threshold", "Nothing priced yet" and "Dishes with their price on request do not count toward it" of the requirement "Distance to free delivery", in a new `app/src/lib/delivery.test.ts`; the last builds its cart with `addOne` from `./cart` (`tsipouro` ×3, `bougatsa-cream` ×3) and passes `subtotal(cartLines(cart))` to `freeDelivery`
-- [ ] 2.2 A new `app/src/lib/delivery.ts` exporting `FREE_DELIVERY_CENTS = 1500` and `freeDelivery(subtotalCents: number): FreeDelivery`, where `export type FreeDelivery = { reached: true } | { reached: false; missingCents: number; percent: number }`; `missingCents = FREE_DELIVERY_CENTS - subtotalCents` and `percent = Math.floor((subtotalCents * 100) / FREE_DELIVERY_CENTS)`; reached when `subtotalCents >= FREE_DELIVERY_CENTS`; a doc comment on each export
+- [x] 2.1 A failing test: scenarios "Below the threshold", "Exactly at the threshold", "Above the threshold", "Nothing priced yet" and "Dishes with their price on request do not count toward it" of the requirement "Distance to free delivery", in a new `app/src/lib/delivery.test.ts`; the last builds its cart with `addOne` from `./cart` (`tsipouro` ×3, `bougatsa-cream` ×3) and passes `subtotal(cartLines(cart))` to `freeDelivery`
+- [x] 2.2 A new `app/src/lib/delivery.ts` exporting `FREE_DELIVERY_CENTS = 1500` and `freeDelivery(subtotalCents: number): FreeDelivery`, where `export type FreeDelivery = { reached: true } | { reached: false; missingCents: number; percent: number }`; `missingCents = FREE_DELIVERY_CENTS - subtotalCents` and `percent = Math.floor((subtotalCents * 100) / FREE_DELIVERY_CENTS)`; reached when `subtotalCents >= FREE_DELIVERY_CENTS`; a doc comment on each export
 
 ## 3. Show the free delivery note in the cart
 model: opus
