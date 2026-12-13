@@ -5,8 +5,8 @@ model: sonnet
 
 ## 2. Keep the cart in browser storage
 model: sonnet
-- [ ] 2.1 A failing test: a new `src/lib/cart-storage.test.ts` proving the scenarios "A stored cart is loaded back", "An emptied cart is stored as empty", "A storage that throws is ignored" and "No storage at all", with a fake storage built on a `Map` that offers `getItem` and `setItem`, and a second fake whose `getItem` and `setItem` throw.
-- [ ] 2.2 A new `src/lib/cart-storage.ts` exporting `CART_KEY = "thessaloniki-bites:cart"`, the type `CartStorage = Pick<Storage, "getItem" | "setItem">`, `loadCart(storage: CartStorage | undefined, menu: readonly Dish[]): Cart`, which returns `restoreCart(storage.getItem(CART_KEY), menu)` and `{}` when the storage is undefined or `getItem` throws, and `storeCart(storage: CartStorage | undefined, cart: Cart): void`, which calls `storage.setItem(CART_KEY, saveCart(cart))` and does nothing when the storage is undefined or `setItem` throws.
+- [x] 2.1 A failing test: a new `src/lib/cart-storage.test.ts` proving the scenarios "A stored cart is loaded back", "An emptied cart is stored as empty", "A storage that throws is ignored" and "No storage at all", with a fake storage built on a `Map` that offers `getItem` and `setItem`, and a second fake whose `getItem` and `setItem` throw.
+- [x] 2.2 A new `src/lib/cart-storage.ts` exporting `CART_KEY = "thessaloniki-bites:cart"`, the type `CartStorage = Pick<Storage, "getItem" | "setItem">`, `loadCart(storage: CartStorage | undefined, menu: readonly Dish[]): Cart`, which returns `restoreCart(storage.getItem(CART_KEY), menu)` and `{}` when the storage is undefined or `getItem` throws, and `storeCart(storage: CartStorage | undefined, cart: Cart): void`, which calls `storage.setItem(CART_KEY, saveCart(cart))` and does nothing when the storage is undefined or `setItem` throws.
 
 ## 3. The menu page loads and stores its cart
 model: opus
