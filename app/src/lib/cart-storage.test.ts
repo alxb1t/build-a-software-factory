@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addOne, type Cart } from "./cart";
-import { CART_KEY, type CartStorage, loadCart, storeCart } from "./cart-storage";
+import { CART_KEY, type CartStorage, cartSync, loadCart, storeCart } from "./cart-storage";
 import { DISHES } from "./dishes";
 
 const koulouri = DISHES.find((d) => d.id === "koulouri")!;
@@ -48,5 +48,27 @@ describe("the cart in storage", () => {
   it("does without any storage at all", () => {
     expect(() => storeCart(undefined, twoKoulouri)).not.toThrow();
     expect(loadCart(undefined, DISHES)).toEqual({});
+  });
+});
+
+describe("the menu page's cart sync", () => {
+  it("does not wipe the stored cart when the first render stores before loading", () => {
+    const { values, storage } = fakeStorage();
+    storeCart(storage, twoKoulouri);
+    const before = values.get(CART_KEY);
+    const sync = cartSync(storage, DISHES);
+    sync.store({});
+    expect(values.get(CART_KEY)).toBe(before);
+    expect(sync.load()).toEqual({ koulouri: { dish: koulouri, qty: 2 } });
+  });
+
+  it("restores the cart after a reload once changes after the load are stored", () => {
+    const { storage } = fakeStorage();
+    storeCart(storage, twoKoulouri);
+    const sync = cartSync(storage, DISHES);
+    const loaded = sync.load();
+    const changed = addOne(loaded, koulouri);
+    sync.store(changed);
+    expect(cartSync(storage, DISHES).load()).toEqual({ koulouri: { dish: koulouri, qty: 3 } });
   });
 });

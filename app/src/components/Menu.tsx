@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { addOne, type Cart, cartLines, setQty } from "@/lib/cart";
-import type { Dish } from "@/lib/dishes";
+import { cartSync } from "@/lib/cart-storage";
+import { DISHES, type Dish } from "@/lib/dishes";
 import type { MenuPage } from "@/lib/menu";
 import { SORT_OPTIONS, type SortKey } from "@/lib/sort";
 import { dishCount } from "@/lib/text";
@@ -16,6 +17,16 @@ export function Menu() {
   const [page, setPage] = useState(1);
   const [cart, setCart] = useState<Cart>({});
   const [cartOpen, setCartOpen] = useState(false);
+  const sync = useRef<ReturnType<typeof cartSync> | null>(null);
+
+  useEffect(() => {
+    sync.current?.store(cart);
+  }, [cart]);
+
+  useEffect(() => {
+    sync.current = cartSync(window.localStorage, DISHES);
+    setCart(sync.current.load());
+  }, []);
   // Demo adds here: const [category, setCategory] = useState<Category | "all">("all");
 
   const menu = useMenu(query, sort, page);

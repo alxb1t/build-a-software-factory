@@ -19,3 +19,16 @@ export function storeCart(storage: CartStorage | undefined, cart: Cart): void {
     return;
   }
 }
+
+export function cartSync(storage: CartStorage | undefined, menu: readonly Dish[]) {
+  let loaded = false;
+  return {
+    load(): Cart {
+      loaded = true;
+      return loadCart(storage, menu);
+    },
+    store(cart: Cart): void {
+      if (loaded) storeCart(storage, cart);
+    },
+  };
+}
