@@ -20,7 +20,7 @@ base is measured in a checkout of its own in a temporary folder, which is remove
 measured file, the block is one line. The block has no heading of its own: the script that puts it into a pull
 request adds one above it.
 
-On this repository the command takes about 10 seconds, most of it the app's test run, twice.
+On this repository the command takes 4 to 7 seconds: the head and the base each take about two, the test run the most.
 
 `npm --prefix metrics test` type-checks the package and runs its own tests: about 30 seconds.
 
