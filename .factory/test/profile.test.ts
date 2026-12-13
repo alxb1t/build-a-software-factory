@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadProfile, parseProfile } from "../src/profile.ts";
 import { tasksOf } from "../src/change.ts";
+import { scratch } from "./scratch.ts";
 
 const valid = {
   name: "factory",
@@ -85,7 +85,7 @@ test("gate lists must be lists of strings", () => {
 });
 
 test("loadProfile reads and checks a profile file", () => {
-  const dir = mkdtempSync(join(tmpdir(), "fx-profile-"));
+  const dir = scratch("fx-profile-");
   writeFileSync(join(dir, "p.json"), JSON.stringify(valid));
   assert.equal(loadProfile(join(dir, "p.json")).name, "factory");
 });
@@ -111,14 +111,14 @@ test("null is a wrong type like any other", () => {
 });
 
 test("a missing or broken profile file is an error that names the file", () => {
-  const dir = mkdtempSync(join(tmpdir(), "fx-profile-"));
+  const dir = scratch("fx-profile-");
   writeFileSync(join(dir, "broken.json"), "{ nope");
   assert.throws(() => loadProfile(join(dir, "missing.json")), (e: Error) => e.message.includes(join(dir, "missing.json")));
   assert.throws(() => loadProfile(join(dir, "broken.json")), (e: Error) => e.message.includes(join(dir, "broken.json")));
 });
 
 test("every error from loading a profile names its path, schema errors included", () => {
-  const path = join(mkdtempSync(join(tmpdir(), "fx-profile-")), "profile.json");
+  const path = join(scratch("fx-profile-"), "profile.json");
   for (const text of ["{ nope", JSON.stringify({ ...valid, merge: "sometimes" }), JSON.stringify({ ...valid, stationTimeoutMinutes: 9999 })]) {
     writeFileSync(path, text);
     assert.throws(() => loadProfile(path), (e: Error) => e.message.startsWith(`profile ${path}: `) && !e.message.includes("profile: "));

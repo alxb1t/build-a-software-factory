@@ -1,11 +1,11 @@
 // A fake `gh` put first on PATH for the whole test process, so no test asks the real GitHub.
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
+import { scratch } from "./scratch.ts";
 
 export function fakeGhOnPath(): void {
-  const bin = mkdtempSync(join(tmpdir(), "fx-fake-gh-"));
+  const bin = scratch("fx-fake-gh-");
   writeFileSync(join(bin, "gh"), `#!/bin/sh
 echo "{\\"title\\": \\"Issue $3\\", \\"body\\": \\"The body of issue $3.\\"}"
 `);
@@ -16,7 +16,7 @@ echo "{\\"title\\": \\"Issue $3\\", \\"body\\": \\"The body of issue $3.\\"}"
 export type GhCall = { args: string[]; cwd: string; files: Record<string, string> };
 
 export function recordingGh(t: { after: (f: () => void) => void }, answer: { stdout?: string; stderr?: string; code?: number } = {}): () => GhCall[] {
-  const bin = mkdtempSync(join(tmpdir(), "fx-recording-gh-"));
+  const bin = scratch("fx-recording-gh-");
   const log = join(bin, "calls.jsonl");
   writeFileSync(join(bin, "gh"), `#!/usr/bin/env node
 const fs = require("node:fs");
@@ -44,7 +44,7 @@ export const noPullRequests = { pullRequestOf: notAsked, openPullRequest: notAsk
 export type FakePr = { number: number; url: string; base: string; head: string; title: string; body: string };
 
 export function pullRequestGh(t: { after: (f: () => void) => void }) {
-  const bin = mkdtempSync(join(tmpdir(), "fx-pr-gh-"));
+  const bin = scratch("fx-pr-gh-");
   writeFileSync(join(bin, "gh"), `#!/usr/bin/env node
 const fs = require("node:fs");
 const dir = ${JSON.stringify(bin)};
@@ -96,7 +96,7 @@ export function withOrigin(cwd: string): string {
     execFileSync("git", ["remote", "get-url", "origin"], { cwd, stdio: "ignore" });
     return cwd;
   } catch {}
-  const origin = mkdtempSync(join(tmpdir(), "fx-origin-"));
+  const origin = scratch("fx-origin-");
   execFileSync("git", ["init", "-q", "--bare", "-b", "main"], { cwd: origin });
   execFileSync("git", ["remote", "add", "origin", origin], { cwd });
   execFileSync("git", ["push", "-q", "origin", "main"], { cwd });

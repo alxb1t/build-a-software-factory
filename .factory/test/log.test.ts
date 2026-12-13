@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileSink, logPath, openLog, readEvents, type Event, type Sink } from "../src/log.ts";
+import { scratch } from "./scratch.ts";
 
 const clock = () => new Date("2026-12-13T10:00:00.000Z");
-const temp = () => mkdtempSync(join(tmpdir(), "fx-log-"));
+const temp = () => scratch("fx-log-");
 
 test("the log lives under .tmp/factory/runs/<issue>.jsonl of the target checkout", () => {
   assert.equal(logPath("/repo", "42"), "/repo/.tmp/factory/runs/42.jsonl");

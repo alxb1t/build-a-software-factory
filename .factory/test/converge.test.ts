@@ -2,8 +2,7 @@ import { test } from "node:test";
 import { openingPullRequests, withOrigin } from "./fake-gh.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { main } from "../src/cli.ts";
@@ -13,13 +12,14 @@ import { exec } from "../src/ports/exec.ts";
 import { realGit } from "../src/ports/git.ts";
 import { parseProfile } from "../src/profile.ts";
 import { resume, run, runOneStation } from "../src/run.ts";
+import { scratch } from "./scratch.ts";
 
 process.env.FX_PROFILE = fileURLToPath(new URL("fixtures/profile.json", import.meta.url));
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
 function repo(): string {
-  const cwd = mkdtempSync(join(tmpdir(), "fx-converge-"));
+  const cwd = scratch("fx-converge-");
   git(cwd, "init", "-q", "-b", "main");
   git(cwd, "config", "user.email", "t@example.com");
   git(cwd, "config", "user.name", "t");

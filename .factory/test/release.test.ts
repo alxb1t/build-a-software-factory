@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { logPath, readEvents } from "../src/log.ts";
 import { workPath } from "../src/order.ts";
@@ -14,6 +13,7 @@ import { parseProfile } from "../src/profile.ts";
 import { resume, run, runOneStation } from "../src/run.ts";
 import { writeWork } from "../src/work.ts";
 import { pullRequestGh } from "./fake-gh.ts";
+import { scratch } from "./scratch.ts";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
@@ -28,7 +28,7 @@ function clock() {
 }
 
 function clone(origin: string): string {
-  const dir = mkdtempSync(join(tmpdir(), "fx-release-"));
+  const dir = scratch("fx-release-");
   git(dir, "clone", "-q", origin, ".");
   git(dir, "config", "user.email", "t@example.com");
   git(dir, "config", "user.name", "t");
@@ -50,7 +50,7 @@ function moveOrigin(origin: string, file: string, text: string): string {
 }
 
 function setup() {
-  const origin = mkdtempSync(join(tmpdir(), "fx-release-origin-"));
+  const origin = scratch("fx-release-origin-");
   git(origin, "init", "-q", "--bare", "-b", "main");
   const seed = clone(origin);
   git(seed, "switch", "-qc", "main");
@@ -93,7 +93,7 @@ test("a clean run brings in, gates, pushes and opens a pull request whose descri
   assert.equal(remoteHead(origin), head);
   const [pr] = gh.prs();
   assert.equal(gh.prs().length, 1);
-  assert.deepEqual({ base: pr.base, head: pr.head, title: pr.title }, { base: "main", head: "fx/5", title: "Keep the clock on time" });
+  assert.deepEqual({ base: pr.base, head: pr.head, title: pr.title }, { base: "main", head: "fx/5", title: "one" });
   assert.match(pr.body, /^Refs #5\n/);
   assert.ok(pr.body.includes("| 1 | F1 | can-wait | the drift is not logged | noted |"));
   assert.ok(pr.body.includes(`## The gate\n\nHead \`${head.slice(0, 7)}\`, clean.`));
@@ -226,7 +226,7 @@ test("a merge of another branch begun after a killed release is left alone", asy
 test("the evidence runs after the whole gate and before the push, and its text is a section of the description", async (t) => {
   const gh = pullRequestGh(t);
   const { origin, cwd } = setup();
-  const seen = join(mkdtempSync(join(tmpdir(), "fx-release-seen-")), "remote.txt");
+  const seen = join(scratch("fx-release-seen-"), "remote.txt");
   const command = `git ls-remote origin refs/heads/fx/5 > ${seen}; echo '- build.txt'`;
   const profile = parseProfile({ ...profileWith(["true"]), evidence: [{ title: "Change impact", command }] });
   assert.deepEqual(await run({ ...options(cwd), profile }), { kind: "done" });
@@ -244,6 +244,6 @@ test("an evidence command that cleans ignored files does not stop the release or
   const profile = parseProfile({ ...profileWith(["true"]), evidence: [{ title: "Change impact", command: "git clean -fdxq; echo '- build.txt'" }] });
   assert.deepEqual(await run({ ...options(cwd), profile }), { kind: "done" });
   const [pr] = gh.prs();
-  assert.equal(pr.title, "Keep the clock on time");
+  assert.equal(pr.title, "one");
   for (const part of ["## What it does", "## The gate", "## Change impact\n\n- build.txt", "## The run"]) assert.ok(pr.body.includes(part), part);
 });

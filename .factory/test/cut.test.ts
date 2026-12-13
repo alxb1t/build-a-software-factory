@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { UsageError } from "../src/check.ts";
 import { logPath, readEvents, type Event } from "../src/log.ts";
@@ -15,6 +14,7 @@ import type { GitHub } from "../src/ports/github.ts";
 import { parseProfile } from "../src/profile.ts";
 import { run } from "../src/run.ts";
 import { noPullRequests, withOrigin } from "./fake-gh.ts";
+import { scratch } from "./scratch.ts";
 
 const DIR = "openspec/changes";
 const ID = "menu-filter";
@@ -28,7 +28,7 @@ function write(path: string, text: string) {
 }
 
 function repo(): string {
-  const cwd = mkdtempSync(join(tmpdir(), "fx-cut-"));
+  const cwd = scratch("fx-cut-");
   git(cwd, "init", "-q", "-b", "main");
   git(cwd, "config", "user.email", "t@example.com");
   git(cwd, "config", "user.name", "t");
@@ -56,7 +56,7 @@ function cut(cwd: string, c: Cut = {}): string {
 
 const github: GitHub = { ...noPullRequests, issue: async () => ({ title: "Filter the menu", body: "Guests want one category." }) };
 
-function setup(cuts: Cut[], spec: Record<string, unknown> = {}) {
+function setup(cuts: Cut[], spec: Record<string, unknown> = {}, more: Record<string, unknown> = {}) {
   const cwd = repo();
   const jobs: StationJob[] = [];
   const runner: StationRunner = async (job) => {
@@ -68,7 +68,7 @@ function setup(cuts: Cut[], spec: Record<string, unknown> = {}) {
     } else writeFileSync(job.outcomePath, JSON.stringify({ station: job.station, status: "ask", why: "stop here" }));
     return { exitCode: 0, seconds: 1 };
   };
-  const profile = parseProfile({ name: "t", defaultBranch: "main", gate: { phase: ["true"], whole: ["true"] }, models: { "fx-cut": "opus", "fx-build": "sonnet" }, spec: { dir: DIR, ...spec } });
+  const profile = parseProfile({ name: "t", defaultBranch: "main", gate: { phase: ["true"], whole: ["true"] }, models: { "fx-cut": "opus", "fx-build": "sonnet" }, spec: { dir: DIR, ...spec }, ...more });
   const go = () => run({ issue: "7", line: "feature", profile, runner, sinks: [], clock: fakeClock(), cwd, github, git: realGit, exec, checks: true });
   const events = () => readEvents(logPath(cwd, "7"));
   return { cwd, jobs, go, events };
@@ -187,3 +187,30 @@ for (const dir of [`${DIR}/`, `./${DIR}`, `./${DIR}//`]) {
     assert.deepEqual(checked(events()), [{ failed: [], skipped: [] }]);
   });
 }
+
+const HELD = "### What each phase will be held to";
+const COMMENTS_RULE = "add no comment: a reason that matters goes into a test's name or the commit message";
+
+test("the cut is told the rules fx-build's phases are held to, the comments rule among them, and that no task may ask to break one", async () => {
+  const { jobs, go } = setup([{}]);
+  await go();
+  const section = jobs[0].prompt.split(HELD)[1]?.split("\n\nBase commit")[0] ?? "";
+  assert.ok(section.includes(`- ${COMMENTS_RULE}`));
+  assert.ok(section.includes("- stay on the branch named above"));
+  assert.ok(section.trim().endsWith("Write no task that asks a builder to break one of these: a task that asks for a comment, for example, makes its phase fail."));
+});
+
+test("a profile that allows comments tells the cut no comments rule", async () => {
+  const { jobs, go } = setup([{}], {}, { comments: { forbid: false } });
+  await go();
+  assert.ok(jobs[0].prompt.includes(HELD));
+  assert.ok(!jobs[0].prompt.includes(COMMENTS_RULE));
+});
+
+test("the build's input gains no held-to section and keeps its own rules", async () => {
+  const { jobs, go } = setup([{}]);
+  await go();
+  assert.equal(jobs[1].station, "fx-build");
+  assert.ok(!jobs[1].prompt.includes(HELD));
+  assert.match(jobs[1].prompt, /### Rules the script holds the result to\n\n[^#]*- add no comment: /);
+});

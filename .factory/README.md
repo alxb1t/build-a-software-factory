@@ -93,7 +93,8 @@ bugfix:             fx-build (one phase, from the issue) -> fx-simplify -> fx-co
 `fx-cut` (`src/cut.ts`) is one process on `models.fx-cut`, given the issue (`brief.md`), the folder for changes and
 the rule for the change's id. It writes an OpenSpec change on the run's branch, `<spec.dir>/<id>/` with
 `proposal.md`, `specs/<capability>/spec.md` and `tasks.md`, and names the id in the outcome's `data.change`. The
-factory does not run OpenSpec's command line: validating a change is a command the profile names.
+factory does not run OpenSpec's command line: validating a change is a command the profile names. The cut is also
+given the rules its phases will be held to, so that it writes no task that asks a builder to break one.
 
 The form of `tasks.md` the factory reads:
 
@@ -191,7 +192,8 @@ bring the default branch in ──▶ the whole gate ──▶ the evidence ─�
 - **The whole gate**: the profile's `whole` tier on the result.
 - **The evidence**: the profile's `evidence` commands, when it has any (see Evidence below).
 - **Push**: the script pushes the run's branch.
-- **The pull request**: its title and description come from `src/body.ts` over the log. The one open for the branch is
+- **The pull request**: its title and description come from `src/body.ts` over the log. The title is the work order's,
+  or the phase's when the run has no change and its work order one phase. The one open for the branch is
   updated, otherwise one is opened against `defaultBranch`. Nothing is merged.
 
 A rebase gives the run's commits new ids, so the log links the old to the new: `branch.rebased` (`onto`, `oldHead`,

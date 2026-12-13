@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readFindings, readVerdicts, type Finding } from "../src/findings.ts";
+import { scratch } from "./scratch.ts";
 
-const temp = () => mkdtempSync(join(tmpdir(), "fx-findings-"));
+const temp = () => scratch("fx-findings-");
 
 function file(content: string): string {
   const path = join(temp(), "findings.json");

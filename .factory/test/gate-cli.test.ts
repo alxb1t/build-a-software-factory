@@ -2,17 +2,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, symlinkSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, existsSync, mkdirSync, symlinkSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fakeGhOnPath } from "./fake-gh.ts";
+import { scratch } from "./scratch.ts";
 
 fakeGhOnPath();
 delete process.env.FX_PROFILE;
 
 const FACTORY = fileURLToPath(new URL("..", import.meta.url));
-const temp = () => mkdtempSync(join(tmpdir(), "fx-gate-cli-"));
+const temp = () => scratch("fx-gate-cli-");
 
 // A copy of .factory with this gate, and a clean git repository to run it in.
 function setup(gate: Record<string, string[]>) {

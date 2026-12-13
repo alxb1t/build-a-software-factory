@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { UsageError } from "../src/check.ts";
 import { runGate } from "../src/gate.ts";
@@ -9,6 +8,7 @@ import type { Event, Sink } from "../src/log.ts";
 import { exec, type Exec, type ExecJob } from "../src/ports/exec.ts";
 import type { Git } from "../src/ports/git.ts";
 import { parseProfile } from "../src/profile.ts";
+import { scratch } from "./scratch.ts";
 
 const profile = parseProfile({
   name: "t",
@@ -39,7 +39,7 @@ function fakeGit(heads: string[] = ["a".repeat(40)], clean: boolean[] = [true]):
 }
 
 const clock = () => new Date("2026-12-13T10:00:00.000Z");
-const temp = () => mkdtempSync(join(tmpdir(), "fx-gate-"));
+const temp = () => scratch("fx-gate-");
 
 function setup(results = {}, git = fakeGit()) {
   const cwd = temp();

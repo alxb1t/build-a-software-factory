@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { readChange } from "../src/change.ts";
 import { logPath, readEvents } from "../src/log.ts";
@@ -14,6 +13,7 @@ import { parseProfile } from "../src/profile.ts";
 import { run } from "../src/run.ts";
 import { tick } from "../src/tasks.ts";
 import { noPullRequests } from "./fake-gh.ts";
+import { scratch } from "./scratch.ts";
 
 const DIR = "openspec/changes";
 const ID = "menu-filter";
@@ -45,7 +45,7 @@ function change(cwd: string) {
 }
 
 test("a change reads as a work order: the proposal's title, the proposal and its specs as the brief, the tasks as phases", () => {
-  const cwd = mkdtempSync(join(tmpdir(), "fx-change-"));
+  const cwd = scratch("fx-change-");
   change(cwd);
   const chips = spec.replace("category filter", "chip");
   assert.deepEqual(readChange(cwd, DIR, ID), {
@@ -60,14 +60,14 @@ test("a change reads as a work order: the proposal's title, the proposal and its
 
 for (const missing of ["proposal.md", "tasks.md"]) {
   test(`a change with no ${missing} is an error that names it`, () => {
-    const cwd = mkdtempSync(join(tmpdir(), "fx-change-"));
+    const cwd = scratch("fx-change-");
     rmSync(join(change(cwd), missing));
     assert.throws(() => readChange(cwd, DIR, ID), (e: Error) => e.message.includes(join(cwd, DIR, ID, missing)));
   });
 }
 
 test("a proposal with no '# ' heading is an error that names it", () => {
-  const cwd = mkdtempSync(join(tmpdir(), "fx-change-"));
+  const cwd = scratch("fx-change-");
   write(join(change(cwd), "proposal.md"), "## Why\n");
   assert.throws(() => readChange(cwd, DIR, ID), (e: Error) => e.message.includes(join(cwd, DIR, ID, "proposal.md")));
 });
@@ -77,7 +77,7 @@ const github: GitHub = { ...noPullRequests, issue: async () => ({ title: "Filter
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
 function repo(): string {
-  const cwd = mkdtempSync(join(tmpdir(), "fx-change-run-"));
+  const cwd = scratch("fx-change-run-");
   git(cwd, "init", "-q", "-b", "main");
   git(cwd, "config", "user.email", "t@example.com");
   git(cwd, "config", "user.name", "t");

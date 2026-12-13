@@ -1,15 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { scratch } from "./scratch.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 function runInElsewhereCopy(files: string[], fxProfile?: (dir: string) => string) {
-  const dir = join(mkdtempSync(join(tmpdir(), "fx-portable-")), ".factory");
+  const dir = join(scratch("fx-portable-"), ".factory");
   cpSync(root, dir, { recursive: true });
   writeFileSync(join(dir, "profile.json"), JSON.stringify({
     name: "elsewhere",

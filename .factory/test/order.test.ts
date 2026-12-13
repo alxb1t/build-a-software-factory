@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { prepareWork, workPath } from "../src/order.ts";
 import type { GitHub } from "../src/ports/github.ts";
 import { noPullRequests } from "./fake-gh.ts";
 import { readWork, writeWork, type Work } from "../src/work.ts";
+import { scratch } from "./scratch.ts";
 
-const temp = () => mkdtempSync(join(tmpdir(), "fx-order-"));
+const temp = () => scratch("fx-order-");
 
 // A fake GitHub port: one issue for every number, and the questions it was asked.
 function fakeGitHub(answer: { title: string; body: string } | Error = { title: "The clock drifts", body: "It drifts by a minute a day.\n" }) {

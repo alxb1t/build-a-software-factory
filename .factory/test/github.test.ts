@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { realGitHub } from "../src/ports/github.ts";
 import { recordingGh } from "./fake-gh.ts";
+import { scratch } from "./scratch.ts";
 
-const temp = () => mkdtempSync(join(tmpdir(), "fx-github-"));
+const temp = () => scratch("fx-github-");
 
 // A fake `gh` first on PATH: it records its argv and cwd, prints `stdout` and exits with `code`.
 function fakeGh(t: { after: (f: () => void) => void }, stdout: string, code = 0): string {

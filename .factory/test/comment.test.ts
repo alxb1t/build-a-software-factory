@@ -1,8 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { main } from "../src/cli.ts";
@@ -11,12 +9,13 @@ import { fileSink, logPath, openLog, readEvents } from "../src/log.ts";
 import { realGitHub } from "../src/ports/github.ts";
 import { parseProfile } from "../src/profile.ts";
 import { recordingGh } from "./fake-gh.ts";
+import { scratch } from "./scratch.ts";
 
 process.env.FX_PROFILE = fileURLToPath(new URL("fixtures/profile.json", import.meta.url));
 
 const profile = (comment?: boolean) => parseProfile({ name: "t", defaultBranch: "main", gate: { phase: ["true"], whole: ["true"] }, ...(comment === undefined ? {} : { comment }) });
 
-const checkout = () => mkdtempSync(join(tmpdir(), "fx-comment-"));
+const checkout = () => scratch("fx-comment-");
 
 function start(cwd: string, o: { issue?: string; comment?: boolean } = {}) {
   const issue = o.issue ?? "5";

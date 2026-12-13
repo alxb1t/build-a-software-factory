@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { logPath, readEvents } from "../src/log.ts";
 import { workPath } from "../src/order.ts";
 import { writeWork } from "../src/work.ts";
 import { pullRequestGh, withOrigin } from "./fake-gh.ts";
+import { scratch } from "./scratch.ts";
 
 delete process.env.FX_PROFILE;
 
@@ -30,14 +30,14 @@ echo '{"type": "result"}'
 `;
 
 function target() {
-  const dir = mkdtempSync(join(tmpdir(), "fx-interrupted-"));
+  const dir = scratch("fx-interrupted-");
   const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
   git("init", "-q", "-b", "main");
   git("config", "user.email", "t@example.com");
   git("config", "user.name", "t");
   writeFileSync(join(dir, ".gitignore"), ".tmp\n");
   for (const name of ["src", "stations", "fx.ts", "package.json"]) cpSync(join(FACTORY, name), join(dir, ".factory", name), { recursive: true });
-  const side = mkdtempSync(join(tmpdir(), "fx-interrupted-side-"));
+  const side = scratch("fx-interrupted-side-");
   const slow = `: {files}; if [ -e '${side}/fast' ]; then [ -e '${side}/ran' ] && exit 0; touch '${side}/ran'; exit 1; fi; echo $$ > '${side}/pid'; exec sleep 60`;
   writeFileSync(join(dir, ".factory", "profile.json"), JSON.stringify({
     name: "t", defaultBranch: "main", gate: { phase: ["true"], whole: ["true"] }, attempts: 1,

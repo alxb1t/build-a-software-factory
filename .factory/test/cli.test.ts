@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, cpSync, existsSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { main, show } from "../src/cli.ts";
 import { workPath } from "../src/order.ts";
 import { writeWork } from "../src/work.ts";
 import { fakeGhOnPath } from "./fake-gh.ts";
+import { scratch } from "./scratch.ts";
 
 fakeGhOnPath();
 
@@ -18,7 +18,7 @@ process.env.FX_PROFILE = FIXTURE;
 
 // A git repository on the profile's default branch with one empty commit: the target checkout.
 function repo(): string {
-  const cwd = mkdtempSync(join(tmpdir(), "fx-cli-"));
+  const cwd = scratch("fx-cli-");
   const git = (...args: string[]) => execFileSync("git", args, { cwd });
   git("init", "-q", "-b", "dev");
   git("config", "user.email", "t@example.com");
@@ -258,7 +258,7 @@ test("a run already going on the issue is exit 1; next and status take no lock",
 });
 
 test("a broken profile does not turn a usage error into exit 1; it is exit 1 naming the profile once the arguments are good", () => {
-  const dir = mkdtempSync(join(tmpdir(), "fx-broken-"));
+  const dir = scratch("fx-broken-");
   cpSync(fileURLToPath(new URL("..", import.meta.url)), join(dir, ".factory"), { recursive: true });
   writeFileSync(join(dir, ".factory", "profile.json"), "{ nope");
   const fx = (...args: string[]) => spawnSync(process.execPath, [join(dir, ".factory", "fx.ts"), ...args, "--cwd", dir], { encoding: "utf8", env: { ...process.env, FX_PROFILE: "" } });
@@ -272,7 +272,7 @@ test("a broken profile does not turn a usage error into exit 1; it is exit 1 nam
 });
 
 test("FX_PROFILE names the profile in place of the one beside fx.ts; a path that does not exist is the error a missing profile.json is, naming it", () => {
-  const dir = mkdtempSync(join(tmpdir(), "fx-named-"));
+  const dir = scratch("fx-named-");
   cpSync(fileURLToPath(new URL("..", import.meta.url)), join(dir, ".factory"), { recursive: true });
   writeFileSync(join(dir, ".factory", "profile.json"), "{ nope");
   const { cwd } = setup();
@@ -285,7 +285,7 @@ test("FX_PROFILE names the profile in place of the one beside fx.ts; a path that
   assert.equal(empty.status, 1);
   assert.ok(empty.stderr.includes(join(dir, ".factory", "profile.json")), empty.stderr);
   const missing = join(dir, "no-such-profile.json");
-  const other = realpathSync(mkdtempSync(join(tmpdir(), "fx-none-")));
+  const other = realpathSync(scratch("fx-none-"));
   cpSync(fileURLToPath(new URL("..", import.meta.url)), join(other, ".factory"), { recursive: true });
   const shipped = join(other, ".factory", "profile.json");
   rmSync(shipped);
@@ -318,7 +318,7 @@ process.stdout.write(JSON.stringify({ type: "result" }));
 
 test("the exit codes: wait is 4 from run and from station, halt is 3, a thrown error is 1", () => {
   const { cwd } = setup();
-  const bin = askingClaude(mkdtempSync(join(tmpdir(), "fx-bin-")));
+  const bin = askingClaude(scratch("fx-bin-"));
   const fx = (status: string, ...args: string[]) =>
     spawnSync(process.execPath, [FX, ...args, "--cwd", cwd], { encoding: "utf8", env: { ...process.env, FX_CLAUDE_BIN: bin, FX_FAKE_STATUS: status } });
 
@@ -379,7 +379,7 @@ test("station fx-build --phase runs that phase by hand; --phase is for station f
 test("run prints each rejected attempt as it goes, then the halt", () => {
   const { cwd } = setup();
   withWork(cwd, "1");
-  const bin = join(mkdtempSync(join(tmpdir(), "fx-bin-")), "loose-claude.sh");
+  const bin = join(scratch("fx-bin-"), "loose-claude.sh");
   writeFileSync(bin, `#!/bin/sh
 touch loose.txt
 path=$(cat | grep -o '[^\`]*fx-build.outcome.json' | head -1)

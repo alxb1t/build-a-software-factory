@@ -1,18 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runEvidence } from "../src/evidence.ts";
 import { exec, type Exec, type ExecJob } from "../src/ports/exec.ts";
 import { realGit } from "../src/ports/git.ts";
 import { parseProfile, type Evidence } from "../src/profile.ts";
+import { scratch } from "./scratch.ts";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
 function repo() {
-  const cwd = mkdtempSync(join(tmpdir(), "fx-evidence-"));
+  const cwd = scratch("fx-evidence-");
   git(cwd, "init", "-q", "-b", "main");
   git(cwd, "config", "user.email", "t@example.com");
   git(cwd, "config", "user.name", "t");

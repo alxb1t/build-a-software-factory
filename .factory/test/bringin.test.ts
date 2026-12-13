@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { bringIn } from "../src/bringin.ts";
 import { realGit } from "../src/ports/git.ts";
 import { parseProfile } from "../src/profile.ts";
+import { scratch } from "./scratch.ts";
 
 const profile = parseProfile({ name: "t", defaultBranch: "main", gate: { phase: ["true"], whole: ["true"] } });
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -19,7 +19,7 @@ function commit(dir: string, file: string, text: string, message = file): string
 }
 
 function clone(origin: string): string {
-  const dir = mkdtempSync(join(tmpdir(), "fx-bringin-"));
+  const dir = scratch("fx-bringin-");
   git(dir, "clone", "-q", origin, ".");
   git(dir, "config", "user.email", "t@example.com");
   git(dir, "config", "user.name", "t");
@@ -27,7 +27,7 @@ function clone(origin: string): string {
 }
 
 function setup() {
-  const origin = mkdtempSync(join(tmpdir(), "fx-bringin-origin-"));
+  const origin = scratch("fx-bringin-origin-");
   git(origin, "init", "-q", "--bare", "-b", "main");
   const dir = clone(origin);
   git(dir, "switch", "-qc", "main");
@@ -103,7 +103,7 @@ for (const pushed of [false, true]) {
 
 test("a fetch that fails is a failure", async () => {
   const { dir, base, mine } = setup();
-  git(dir, "remote", "set-url", "origin", join(tmpdir(), "fx-bringin-no-such-remote"));
+  git(dir, "remote", "set-url", "origin", join(scratch("fx-bringin-"), "no-such-remote"));
   const { events, done } = bring(dir, base);
   assert.deepEqual(await done, { ok: false, why: "the default branch could not be fetched" });
   assert.equal(git(dir, "rev-parse", "HEAD"), mine);

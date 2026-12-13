@@ -24,6 +24,7 @@ The input below holds the issue, the folder for changes, and the checks the scri
 - The first task of a phase is its test, and it names a scenario of the spec. A phase that only changes documents has `proof: none` under `model:`.
 - `model:` is `sonnet` for mechanical work that follows a pattern the code already has, `opus` for new logic or a choice the code does not show.
 - Every scenario of the spec is proven by some phase. Tick nothing: the script ticks a phase when its checks pass.
+- No task may ask for what the checks in the input forbid.
 
 ## How you finish
 

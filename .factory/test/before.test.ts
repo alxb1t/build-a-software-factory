@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { logPath, readEvents } from "../src/log.ts";
 import { workPath } from "../src/order.ts";
@@ -12,13 +11,14 @@ import { realGit } from "../src/ports/git.ts";
 import { parseProfile } from "../src/profile.ts";
 import { resume, run } from "../src/run.ts";
 import { writeWork } from "../src/work.ts";
+import { scratch } from "./scratch.ts";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 const profile = parseProfile({ name: "t", defaultBranch: "main", gate: { phase: ["true"], whole: ["true"] } });
 const github = { issue: async () => ({ title: "T", body: "" }) };
 
 function repo(): string {
-  const cwd = mkdtempSync(join(tmpdir(), "fx-before-"));
+  const cwd = scratch("fx-before-");
   git(cwd, "init", "-q", "-b", "main");
   git(cwd, "config", "user.email", "t@example.com");
   git(cwd, "config", "user.name", "t");

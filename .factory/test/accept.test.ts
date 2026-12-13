@@ -3,8 +3,7 @@ import { test } from "node:test";
 import { openingPullRequests, withOrigin } from "./fake-gh.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { logPath, readEvents, type Event } from "../src/log.ts";
 import { workPath } from "../src/order.ts";
@@ -15,6 +14,7 @@ import { parseProfile } from "../src/profile.ts";
 import { run } from "../src/run.ts";
 import { writeWork } from "../src/work.ts";
 import { accept, type Check, type Context } from "../src/accept.ts";
+import { scratch } from "./scratch.ts";
 
 const noFindings = (job: { prompt: string }) => {
   const path = /Write the findings to `([^`]+)`/.exec(job.prompt)?.[1];
@@ -24,7 +24,7 @@ const noFindings = (job: { prompt: string }) => {
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
 function repo(): string {
-  const cwd = mkdtempSync(join(tmpdir(), "fx-accept-"));
+  const cwd = scratch("fx-accept-");
   git(cwd, "init", "-q", "-b", "main");
   git(cwd, "config", "user.email", "t@example.com");
   git(cwd, "config", "user.name", "t");

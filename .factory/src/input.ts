@@ -15,7 +15,7 @@ export type InputParts = {
   rules: string[];
   repoRules?: string[];
   rejected?: string;
-  cut?: { brief: string; dir: string };
+  cut?: { brief: string; dir: string; held: string[] };
   extra?: string[];
   outcomePath: string;
 };
@@ -33,6 +33,7 @@ export function buildInput(p: InputParts): string {
     p.work?.brief,
     p.cut && `### The issue\n\n${p.cut.brief.trim()}`,
     p.cut && `The change goes in \`${p.cut.dir}/<id>/\`: proposal.md, tasks.md and at least one specs/<capability>/spec.md. Its id matches \`${CHANGE_ID.source}\`; name it in the outcome's \`data.change\`.`,
+    p.cut && `### What each phase will be held to\n\n${list(p.cut.held)}\n\nWrite no task that asks a builder to break one of these: a task that asks for a comment, for example, makes its phase fail.`,
     `Base commit: ${p.base}\nBranch: ${p.branch}`,
     p.station === SIMPLIFY && `The change to simplify starts from commit ${p.from ?? p.base}: git diff ${p.from ?? p.base}..HEAD`,
     ...(p.extra ?? []),

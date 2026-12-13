@@ -1,9 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { UsageError } from "../src/check.ts";
-import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { run, runOneStation, resume } from "../src/run.ts";
 import { logPath, readEvents, type Event } from "../src/log.ts";
@@ -17,6 +16,7 @@ import { noPullRequests } from "./fake-gh.ts";
 import { exec } from "../src/ports/exec.ts";
 import { realGit } from "../src/ports/git.ts";
 import { readWork, writeWork } from "../src/work.ts";
+import { scratch } from "./scratch.ts";
 
 const profile = parseProfile({
   name: "t",
@@ -38,7 +38,7 @@ const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd,
 
 // A git repository on main with one commit: the target checkout.
 function repo(): string {
-  const cwd = mkdtempSync(join(tmpdir(), "fx-run-"));
+  const cwd = scratch("fx-run-");
   git(cwd, "init", "-q", "-b", "main");
   git(cwd, "config", "user.email", "t@example.com");
   git(cwd, "config", "user.name", "t");

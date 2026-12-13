@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { claudeRunner, stubRunner, type StationJob } from "../src/ports/claude.ts";
+import { scratch } from "./scratch.ts";
 
-const temp = () => mkdtempSync(join(tmpdir(), "fx-claude-"));
+const temp = () => scratch("fx-claude-");
 
 // A fake `claude`: records its argv and cwd, writes the outcome the prompt asks for, prints `reply`.
 function fakeClaude(dir: string, reply: string, exitCode = 0): string {

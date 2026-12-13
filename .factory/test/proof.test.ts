@@ -2,8 +2,7 @@ import { test } from "node:test";
 import { openingPullRequests, withOrigin } from "./fake-gh.ts";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { checksFor } from "../src/accept.ts";
 import { logPath, readEvents } from "../src/log.ts";
@@ -15,6 +14,7 @@ import { parseProfile } from "../src/profile.ts";
 import { testCommand } from "../src/proof.ts";
 import { run } from "../src/run.ts";
 import { writeWork } from "../src/work.ts";
+import { scratch } from "./scratch.ts";
 
 const noFindings = (job: { prompt: string }) => {
   const path = /Write the findings to `([^`]+)`/.exec(job.prompt)?.[1];
@@ -29,7 +29,7 @@ const LIB_TEST = "import { test } from 'node:test';\nimport assert from 'node:as
 const ALONE_TEST = "import { test } from 'node:test';\ntest('alone', () => {});\n";
 
 function repo(files: Record<string, string> = {}): string {
-  const cwd = mkdtempSync(join(tmpdir(), "fx-proof-"));
+  const cwd = scratch("fx-proof-");
   git(cwd, "init", "-q", "-b", "main");
   git(cwd, "config", "user.email", "t@example.com");
   git(cwd, "config", "user.name", "t");
@@ -122,7 +122,7 @@ test("what the test run leaves behind is removed, what git ignores is kept, and 
 });
 
 test("a change that deletes and renames files is taken back to the base for the test run, then put back", async () => {
-  const seen = join(mkdtempSync(join(tmpdir(), "fx-proof-seen-")), "ls.txt");
+  const seen = join(scratch("fx-proof-seen-"), "ls.txt");
   const command = `[ -e '${seen}' ] || ls > '${seen}'; ${NODE_TEST_UNNESTED} {files}`;
   const act = (cwd: string) => {
     git(cwd, "mv", "old.mjs", "lib.mjs");

@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readBrief } from "./brief.ts";
-import { attribution, branch, clean, commit, type Check, type Context } from "./accept.ts";
+import { attribution, branch, checksFor, clean, commit, type Check, type Context } from "./accept.ts";
 import { CHANGE_ID, changeDir, folderOf, specFiles } from "./change.ts";
+import { PHASED } from "./next.ts";
 import { workPath } from "./order.ts";
 import type { Profile } from "./profile.ts";
 import { readTasks } from "./tasks.ts";
@@ -63,6 +64,7 @@ export function cutChecks(profile: Profile): Check[] {
   return [...common, change, tasks, onlyTheChange, ...(profile.spec.validate ? [validate(profile.spec.validate)] : [])];
 }
 
-export function cutInput(o: { cwd: string; issue: string; profile: Profile }): { brief: string; dir: string } {
-  return { brief: readBrief(workPath(o.cwd, o.issue), ""), dir: o.profile.spec.dir };
+export function cutInput(o: { cwd: string; issue: string; profile: Profile }): { brief: string; dir: string; held: string[] } {
+  const held = checksFor(PHASED, o.profile, { id: "", proof: "test" }, true).map((c) => c.rule);
+  return { brief: readBrief(workPath(o.cwd, o.issue), ""), dir: o.profile.spec.dir, held };
 }

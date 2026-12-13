@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readWork, writeWork, type Work } from "../src/work.ts";
+import { scratch } from "./scratch.ts";
 
-const temp = () => mkdtempSync(join(tmpdir(), "fx-work-"));
+const temp = () => scratch("fx-work-");
 
 function file(text: string): string {
   const path = join(temp(), "work.md");

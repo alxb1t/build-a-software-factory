@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { workPath } from "../src/order.ts";
 import { writeWork } from "../src/work.ts";
 import { fakeGhOnPath } from "./fake-gh.ts";
+import { scratch } from "./scratch.ts";
 
 fakeGhOnPath();
 
@@ -32,10 +32,17 @@ test("no source file names the repository the factory was built in", () => {
   assert.deepEqual(named, []);
 });
 
+test("no test file but scratch.ts makes a temporary folder itself, so every one is removed when its process ends", () => {
+  const own = files(join(root, "test"))
+    .filter((f) => !f.endsWith(join("test", "scratch.ts")))
+    .filter((f) => /\bmkdtemp|\btmpdir\s*\(/.test(readFileSync(f, "utf8")));
+  assert.deepEqual(own, []);
+});
+
 test("the factory runs from a copy in a folder whose name has a space", () => {
-  const dir = join(mkdtempSync(join(tmpdir(), "fx-space-")), "a folder with space");
+  const dir = join(scratch("fx-space-"), "a folder with space");
   cpSync(root, join(dir, ".factory"), { recursive: true });
-  const target = mkdtempSync(join(tmpdir(), "fx-target-"));
+  const target = scratch("fx-target-");
   execFileSync("git", ["init", "-q", "-b", "dev"], { cwd: target });
   execFileSync("git", ["-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "first"], { cwd: target });
   const fx = join(dir, ".factory", "fx.ts");

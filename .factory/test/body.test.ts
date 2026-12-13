@@ -47,8 +47,18 @@ const full: Event[] = [
   e("gate.finished", { tier: "whole", ok: true, clean: true, red: 0, notRun: 0 }),
 ];
 
-test("the title is the work order's title", () => {
-  assert.equal(describe({ issue: "7", events: full, work, profile }).title, "Keep the gate honest");
+test("the title is the phase's for a one-phase work order that is no change, else the work order's", () => {
+  const one: Work = { ...work, phases: [{ id: "1", title: "Fix: Keep the gate honest", detail: "", proof: "test" }] };
+  const spec = { folder: "openspec/changes/gate", phases: [{ id: "1", title: "Fix: Keep the gate honest", ticked: true }] };
+  const cases: [string, Work, typeof spec | undefined, string][] = [
+    ["a bugfix", one, undefined, "Fix: Keep the gate honest"],
+    ["a change of one phase", one, spec, "Keep the gate honest"],
+    ["two phases", work, undefined, "Keep the gate honest"],
+    ["no phase", { ...work, phases: [] }, undefined, "Keep the gate honest"],
+  ];
+  for (const [name, w, s, title] of cases) {
+    assert.equal(describe({ issue: "7", events: full, work: w, profile, spec: s }).title, title, name);
+  }
 });
 
 test("the description holds every section in order, built from the events", () => {
@@ -81,8 +91,8 @@ test("the description holds every section in order, built from the events", () =
     "",
     "| Step | Status | Seconds |",
     "| --- | --- | --- |",
-    "| `node --test` | ok | 12 |",
-    "| `node lint.ts` | ok | 1 |",
+    "| `node --test` | ok | 12.4 |",
+    "| `node lint.ts` | ok | 0.6 |",
     "",
     "## The run",
     "",
@@ -144,10 +154,27 @@ test("each model process is counted once: a rejected attempt, and a spent one wh
     "| Station | Phase or step | Model | Seconds | Cost |",
     "| --- | --- | --- | --- | --- |",
     "| fx-build | 1 | sonnet | 10 | $0.10 |",
-    "| fx-build | 1 | claude-opus | 20 | $0.20 |",
+    "| fx-build | 1 | opus | 20 | $0.20 |",
     "",
     "Total: 2 model processes, 30 seconds, $0.30.",
   ].join("\n") + "\n");
+});
+
+test("the run's table names the model asked for, not those reported, and leaves the cell empty when none was asked", () => {
+  const events: Event[] = [
+    e("station.started", { station: "fx-build", phase: "1", attempt: 1, model: "sonnet" }),
+    e("station.finished", { station: "fx-build", phase: "1", status: "done", why: "w", seconds: 1, attempt: 1, models: ["claude-haiku", "claude-sonnet"] }),
+    e("step.started", { station: "fx-converge", step: "review", round: 1, attempt: 1, model: "opus" }),
+    e("step.finished", { station: "fx-converge", step: "review", round: 1, attempt: 1, model: "opus", seconds: 2, models: ["claude-opus"] }),
+    e("station.started", { station: "fx-simplify", attempt: 1 }),
+    e("station.finished", { station: "fx-simplify", status: "done", why: "lean", seconds: 3, attempt: 1, models: ["claude-haiku"] }),
+  ];
+  const { body } = describe({ issue: "x", events, work, profile });
+  assert.deepEqual(body.split("\n").filter((l) => l.startsWith("| fx-")), [
+    "| fx-build | 1 | sonnet | 1 | - |",
+    "| fx-converge | review 1 | opus | 2 | - |",
+    "| fx-simplify |  |  | 3 | - |",
+  ]);
 });
 
 test("a process with no cost shows none, and the total says the cost is partial", () => {
@@ -169,7 +196,7 @@ test("the gate shows the last whole tier only, and says when it was not clean", 
   ];
   const { body } = describe({ issue: "x", events, work, profile });
   assert.match(body, /Head `fedcba9`, not clean\./);
-  assert.match(body, /\| `node --test` \| red \| 3 \|/);
+  assert.match(body, /\| `node --test` \| red \| 3\.0 \|/);
   assert.doesNotMatch(body, /0123456/);
 });
 

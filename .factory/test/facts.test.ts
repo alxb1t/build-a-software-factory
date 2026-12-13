@@ -1,12 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadFacts, readFacts } from "../src/facts.ts";
 import type { Event } from "../src/log.ts";
 import { workPath } from "../src/order.ts";
 import { writeWork } from "../src/work.ts";
+import { scratch } from "./scratch.ts";
 
 let n = 0;
 const ev = (event: string, fields: Record<string, unknown> = {}): Event =>
@@ -66,7 +65,7 @@ test("an outcome carries the phase of its event", () => {
 });
 
 test("loadFacts takes the phases from the run's work order, and none when there is no work order", () => {
-  const cwd = mkdtempSync(join(tmpdir(), "fx-facts-"));
+  const cwd = scratch("fx-facts-");
   assert.deepEqual(loadFacts(cwd, "5", "bugfix", []), { line: "bugfix", history: [], phases: [], work: workPath(cwd, "5") });
   writeWork(workPath(cwd, "5"), { title: "T", brief: "", phases: [
     { id: "1", title: "A", detail: "", proof: "test", model: "haiku" }, { id: "2", title: "B", detail: "", proof: "none" }] });

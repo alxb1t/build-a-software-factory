@@ -1,16 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { added, changes, currentBranch, hasRef, head, isAncestor, isClean, mergeBase, mergeIn, messagesSince, push, rebaseOnto, isPushed, switchTo, topLevel } from "../src/ports/git.ts";
+import { scratch } from "./scratch.ts";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
 // A repository with one commit and a .gitignore that ignores `ignored.log`.
 function repo(): string {
-  const dir = mkdtempSync(join(tmpdir(), "fx-git-"));
+  const dir = scratch("fx-git-");
   git(dir, "init", "-q", "-b", "main");
   git(dir, "config", "user.email", "t@example.com");
   git(dir, "config", "user.name", "t");
@@ -205,7 +205,7 @@ function commit(dir: string, file: string, text: string): string {
 }
 
 function withOrigin(): { dir: string; origin: string } {
-  const origin = mkdtempSync(join(tmpdir(), "fx-origin-"));
+  const origin = scratch("fx-origin-");
   git(origin, "init", "-q", "--bare", "-b", "main");
   const dir = repo();
   git(dir, "remote", "add", "origin", origin);

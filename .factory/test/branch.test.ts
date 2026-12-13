@@ -1,20 +1,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { startBranch } from "../src/branch.ts";
 import { UsageError } from "../src/check.ts";
 import { realGit } from "../src/ports/git.ts";
 import { parseProfile } from "../src/profile.ts";
+import { scratch } from "./scratch.ts";
 
 const profile = parseProfile({ name: "t", defaultBranch: "main", gate: { phase: ["true"], whole: ["true"] } });
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
 // A repository on main with two commits.
 function repo(): string {
-  const dir = mkdtempSync(join(tmpdir(), "fx-branch-"));
+  const dir = scratch("fx-branch-");
   git(dir, "init", "-q", "-b", "main");
   git(dir, "config", "user.email", "t@example.com");
   git(dir, "config", "user.name", "t");
@@ -62,7 +62,7 @@ test("the base is the merge base with origin/<default> when that ref exists", as
 });
 
 test("a folder that is no repository, a subfolder, a dirty tree and a default branch that is nowhere are usage errors that say which", async () => {
-  const none = mkdtempSync(join(tmpdir(), "fx-branch-none-"));
+  const none = scratch("fx-branch-none-");
   await assert.rejects(start(none), (e: Error) => e instanceof UsageError && /not a git repository/.test(e.message));
 
   const top = repo();
@@ -133,11 +133,11 @@ test("a tree that is not clean is named by its first three paths, and nothing is
 
 function withOrigin(): { dir: string; ahead: string } {
   const dir = repo();
-  const origin = mkdtempSync(join(tmpdir(), "fx-branch-origin-"));
+  const origin = scratch("fx-branch-origin-");
   git(origin, "init", "-q", "--bare", "-b", "main");
   git(dir, "remote", "add", "origin", origin);
   git(dir, "push", "-q", "origin", "main");
-  const other = mkdtempSync(join(tmpdir(), "fx-branch-other-"));
+  const other = scratch("fx-branch-other-");
   git(other, "clone", "-q", origin, ".");
   git(other, "config", "user.email", "t@example.com");
   git(other, "config", "user.name", "t");

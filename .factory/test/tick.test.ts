@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { specOf } from "../src/change.ts";
 import { logPath, readEvents } from "../src/log.ts";
@@ -15,6 +14,7 @@ import { parseProfile } from "../src/profile.ts";
 import { resume, run } from "../src/run.ts";
 import { writeWork } from "../src/work.ts";
 import { noPullRequests, withOrigin } from "./fake-gh.ts";
+import { scratch } from "./scratch.ts";
 
 const DIR = "openspec/changes";
 const ID = "menu-filter";
@@ -29,7 +29,7 @@ function write(path: string, text: string) {
 }
 
 function repo(): string {
-  const cwd = mkdtempSync(join(tmpdir(), "fx-tick-"));
+  const cwd = scratch("fx-tick-");
   git(cwd, "init", "-q", "-b", "main");
   git(cwd, "config", "user.email", "t@example.com");
   git(cwd, "config", "user.name", "t");

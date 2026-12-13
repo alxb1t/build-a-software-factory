@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Finding } from "../src/findings.ts";
 import { fix } from "../src/fix.ts";
@@ -12,11 +11,12 @@ import type { StationJob, StationResult } from "../src/ports/claude.ts";
 import { exec } from "../src/ports/exec.ts";
 import { realGit } from "../src/ports/git.ts";
 import { parseProfile } from "../src/profile.ts";
+import { scratch } from "./scratch.ts";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
 function repo() {
-  const cwd = mkdtempSync(join(tmpdir(), "fx-fix-"));
+  const cwd = scratch("fx-fix-");
   git(cwd, "init", "-q", "-b", "main");
   git(cwd, "config", "user.email", "t@example.com");
   git(cwd, "config", "user.name", "t");

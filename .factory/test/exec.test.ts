@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { exec } from "../src/ports/exec.ts";
+import { scratch } from "./scratch.ts";
 
-const temp = () => realpathSync(mkdtempSync(join(tmpdir(), "fx-exec-")));
+const temp = () => realpathSync(scratch("fx-exec-"));
 const run = (command: string, timeoutSeconds = 30, cwd = temp()) => exec({ command, cwd, timeoutSeconds });
 
 test("exec returns the exit code, the output and the seconds", async () => {

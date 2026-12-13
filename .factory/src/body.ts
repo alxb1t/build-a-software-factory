@@ -23,7 +23,8 @@ export function describe(o: { issue: string; events: Event[]; work: Work; profil
       : whole(`## ${e.title}\n\nNot available: ${e.why}.`)),
     run(o.events),
   ];
-  return { title: o.work.title, body: fit(parts) };
+  const title = !o.spec && o.work.phases.length === 1 ? o.work.phases[0].title : o.work.title;
+  return { title, body: fit(parts) };
 }
 
 function section(heading: string, lines: string[]): string {
@@ -97,7 +98,7 @@ function gate(events: Event[]): string[] {
   return [
     `Head \`${head}\`, ${events[end].clean === true ? "clean" : "not clean"}.`,
     "",
-    ...table(["Step", "Status", "Seconds"], steps.map((s) => [`\`${s.step}\``, s.status, Math.round(Number(s.seconds))])),
+    ...table(["Step", "Status", "Seconds"], steps.map((s) => [`\`${s.step}\``, s.status, Number(s.seconds).toFixed(1)])),
   ];
 }
 
@@ -107,9 +108,8 @@ export function processes(events: Event[]): Process[] {
   const started = new Map<string, { model?: string; rejected: Set<unknown> }>();
   const found: Process[] = [];
   const add = (e: Event, part: string, model: unknown) => {
-    const models = Array.isArray(e.models) && e.models.length > 0 ? e.models.join(", ") : undefined;
     found.push({
-      station: String(e.station), part, model: models ?? (typeof model === "string" ? model : "-"), seconds: Number(e.seconds),
+      station: String(e.station), part, model: typeof model === "string" ? model : "", seconds: Number(e.seconds),
       ...(typeof e.costUsd === "number" ? { cost: e.costUsd } : {}),
     });
   };
