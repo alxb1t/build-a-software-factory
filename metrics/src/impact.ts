@@ -390,6 +390,7 @@ const touchedLines = (touched: Touched): string[] => {
   }
   if (unmoved.length > LISTED) unmoved.splice(LISTED, unmoved.length, `${unmoved.length - LISTED} more`);
   if (unmoved.length > 0) lines.push(`Touched, with no number moved: ${unmoved.join(", ")}.`);
+  while (lines.at(-1) === "") lines.pop();
   return lines;
 };
 

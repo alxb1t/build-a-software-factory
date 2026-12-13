@@ -253,6 +253,11 @@ describe("renderBlock", () => {
     expect(renderBlock({ ...input, touched: { functions: [], files: [] } })).toContain("The change touches no production function or file.");
   });
 
+  it("never leaves two blank lines in a row", () => {
+    const moved = { functions: touched.functions.filter((item) => item.name !== "same"), files: touched.files.filter((item) => item.file !== "src/a/y.ts") };
+    expect(renderBlock({ ...input, touched: moved })).not.toContain("\n\n\n");
+  });
+
   it("lists the head's top five hotspots", () => {
     expect(text).toContain(
       "#### Hotspots\n\nThe top 5 files by commits in the 90 days before the head's commit times cognitive complexity.\n\n| file | commits | cognitive | commits × cognitive |\n|---|---:|---:|---:|\n| `src/a/h0.ts` | 6 | 10 | 60 |",
