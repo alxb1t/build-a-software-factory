@@ -10,6 +10,8 @@ import { workPath } from "../src/order.ts";
 import { writeWork } from "../src/work.ts";
 import { pullRequestGh, withOrigin } from "./fake-gh.ts";
 
+delete process.env.FX_PROFILE;
+
 const FACTORY = fileURLToPath(new URL("..", import.meta.url));
 const FAKE_CLAUDE = `#!/bin/sh
 prompt=$(cat)

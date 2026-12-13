@@ -32,6 +32,7 @@ const USAGE = `usage:
   fx-release, in run and station without --stub, runs the profile's evidence commands, pushes the run's branch
   and opens or updates its pull request
   every command takes --cwd <dir>, the target checkout (default: here)
+  the profile is the file FX_PROFILE names when it is set and not empty, else profile.json beside fx.ts
   exit codes: 0 done, 1 error, 2 usage, 3 halt, 4 wait, 5 gate not ok`;
 
 type Io = { out: (line: string) => void; err: (line: string) => void };
@@ -97,7 +98,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
     return usage(io, `${name} is not a station of line ${line}: ${LINES[line!].join(", ")}`);
   }
 
-  const profile = loadProfile(`${FACTORY_DIR}profile.json`);
+  const profile = loadProfile(process.env.FX_PROFILE || `${FACTORY_DIR}profile.json`);
   const stub = args.values.stub || args.values["stub-halt"] !== undefined;
   const runner = stub ? stubRunner({ haltAt: args.values["stub-halt"] }) : claudeRunner(process.env, profile.stationTimeoutMinutes * 60);
 

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,6 +13,8 @@ import { fakeGhOnPath } from "./fake-gh.ts";
 fakeGhOnPath();
 
 const FX = fileURLToPath(new URL("../fx.ts", import.meta.url));
+const FIXTURE = fileURLToPath(new URL("fixtures/profile.json", import.meta.url));
+process.env.FX_PROFILE = FIXTURE;
 
 // A git repository on the profile's default branch with one empty commit: the target checkout.
 function repo(): string {
@@ -259,7 +261,7 @@ test("a broken profile does not turn a usage error into exit 1; it is exit 1 nam
   const dir = mkdtempSync(join(tmpdir(), "fx-broken-"));
   cpSync(fileURLToPath(new URL("..", import.meta.url)), join(dir, ".factory"), { recursive: true });
   writeFileSync(join(dir, ".factory", "profile.json"), "{ nope");
-  const fx = (...args: string[]) => spawnSync(process.execPath, [join(dir, ".factory", "fx.ts"), ...args, "--cwd", dir], { encoding: "utf8" });
+  const fx = (...args: string[]) => spawnSync(process.execPath, [join(dir, ".factory", "fx.ts"), ...args, "--cwd", dir], { encoding: "utf8", env: { ...process.env, FX_PROFILE: "" } });
   assert.equal(fx().status, 2);
   assert.equal(fx("next").status, 2);
   assert.equal(fx("next", "1").status, 0, "an issue with no run reads no profile");
@@ -267,6 +269,36 @@ test("a broken profile does not turn a usage error into exit 1; it is exit 1 nam
   assert.equal(r.status, 1);
   assert.match(r.stderr, /^fx: .*profile\.json/);
   assert.equal(r.stderr.trim().split("\n").length, 1, "one line, no stack");
+});
+
+test("FX_PROFILE names the profile in place of the one beside fx.ts; a path that does not exist is the error a missing profile.json is, naming it", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fx-named-"));
+  cpSync(fileURLToPath(new URL("..", import.meta.url)), join(dir, ".factory"), { recursive: true });
+  writeFileSync(join(dir, ".factory", "profile.json"), "{ nope");
+  const { cwd } = setup();
+  writeWork(workPath(cwd, "1"), { title: "T", brief: "", phases: [{ id: "1", title: "A", detail: "", proof: "test" }] });
+  const fx = (profile: string | undefined) => spawnSync(process.execPath, [join(dir, ".factory", "fx.ts"), "next", "1", "--line", "bugfix", "--cwd", cwd], { encoding: "utf8", env: { ...process.env, FX_PROFILE: profile } });
+  const named = fx(FIXTURE);
+  assert.equal(named.status, 0, named.stderr);
+  assert.equal(named.stdout.trim(), "station fx-build phase=1 model=sonnet");
+  const empty = fx("");
+  assert.equal(empty.status, 1);
+  assert.ok(empty.stderr.includes(join(dir, ".factory", "profile.json")), empty.stderr);
+  const missing = join(dir, "no-such-profile.json");
+  const other = realpathSync(mkdtempSync(join(tmpdir(), "fx-none-")));
+  cpSync(fileURLToPath(new URL("..", import.meta.url)), join(other, ".factory"), { recursive: true });
+  const shipped = join(other, ".factory", "profile.json");
+  rmSync(shipped);
+  const noneBeside = spawnSync(process.execPath, [join(other, ".factory", "fx.ts"), "next", "1", "--line", "bugfix", "--cwd", cwd], { encoding: "utf8", env: { ...process.env, FX_PROFILE: "" } });
+  const gone = fx(missing);
+  assert.equal(noneBeside.status, 1);
+  assert.equal(gone.status, 1);
+  assert.equal(gone.stderr.replaceAll(missing, "<path>"), noneBeside.stderr.replaceAll(shipped, "<path>"));
+});
+
+test("the usage text says FX_PROFILE names the profile", async () => {
+  const { fx } = setup();
+  assert.match((await fx()).err.join("\n"), /FX_PROFILE/);
 });
 
 // A fake `claude` that leaves the outcome named by FX_FAKE_STATUS (and a question as its why).

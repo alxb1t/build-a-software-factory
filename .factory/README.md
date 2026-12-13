@@ -21,6 +21,9 @@ each station's input and checks its result itself: a station's "done" is a claim
   repository-relative folder with no `..`) is where changes live; `spec.validate`, optional, is a command holding
   `{change}` that checks one; the cut station reads both.
 
+The factory's own tests use a fixture profile, `test/fixtures/profile.json`, so they pass in any repository the factory
+is copied into, whatever its `profile.json` says. `FX_PROFILE` names another profile for a run.
+
 ## A run
 
 `fx run` starts on a clean tree at the top level of a repository. A new run, begun on the profile's `defaultBranch`
@@ -261,7 +264,8 @@ node .factory/fx.ts gate <tier> [--issue <n>]        run a tier of the profile's
 node .factory/fx.ts check                            the factory's own tests
 ```
 
-All take `--cwd <dir>` for the target checkout. Exit codes: 0 done or a station, 1 error, 2 usage, 3 halt, 4 wait, 5 a gate that is not ok.
+All take `--cwd <dir>` for the target checkout. The profile is the file `FX_PROFILE` names when it is set and not empty, `profile.json` beside `fx.ts` otherwise.
+Exit codes: 0 done or a station, 1 error, 2 usage, 3 halt, 4 wait, 5 a gate that is not ok.
 The real runner's binary is `FX_CLAUDE_BIN` (default `claude`); it is killed after the profile's
 `stationTimeoutMinutes` (default 30), and may use the profile's `tools.allow` and not `tools.deny`. One run at a
 time per issue: `<issue>.lock` beside the log.
@@ -309,6 +313,7 @@ src/ports/       the edges: claude.ts (the real and the stub runner), exec.ts (a
                  github.ts (an issue, its comments and the branch's pull request, through gh)
 stations/        one prose file per station
 test/            one test file per module: cd .factory && node --test 'test/*.test.ts'
+test/fixtures/profile.json  the profile the tests run on
 ```
 
 No dependencies and no install: Node 22.18+ runs the TypeScript directly.

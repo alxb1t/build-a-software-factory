@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { main } from "../src/cli.ts";
 import { logPath, readEvents, type Event } from "../src/log.ts";
 import type { StationJob, StationResult } from "../src/ports/claude.ts";
@@ -12,6 +13,8 @@ import { exec } from "../src/ports/exec.ts";
 import { realGit } from "../src/ports/git.ts";
 import { parseProfile } from "../src/profile.ts";
 import { resume, run, runOneStation } from "../src/run.ts";
+
+process.env.FX_PROFILE = fileURLToPath(new URL("fixtures/profile.json", import.meta.url));
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 

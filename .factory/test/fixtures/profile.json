@@ -1,0 +1,29 @@
+{
+  "name": "factory",
+  "defaultBranch": "dev",
+  "gate": {
+    "phase": [
+      "node --test '.factory/test/*.test.ts'"
+    ],
+    "whole": [
+      "node --test '.factory/test/*.test.ts'"
+    ]
+  },
+  "models": {
+    "fx-build": "sonnet",
+    "fx-simplify": "sonnet",
+    "fx-converge": "opus",
+    "fx-fix": "sonnet",
+    "fx-release": "sonnet",
+    "escalate": "opus"
+  },
+  "merge": "none",
+  "commit": {
+    "attribution": false
+  },
+  "test": {
+    "files": "^\\.factory/test/.*\\.test\\.ts$",
+    "command": "node --test {files}"
+  },
+  "stationTimeoutMinutes": 45
+}

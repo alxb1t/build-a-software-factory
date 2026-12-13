@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { fakeGhOnPath } from "./fake-gh.ts";
 
 fakeGhOnPath();
+delete process.env.FX_PROFILE;
 
 const FACTORY = fileURLToPath(new URL("..", import.meta.url));
 const temp = () => mkdtempSync(join(tmpdir(), "fx-gate-cli-"));
@@ -17,7 +18,7 @@ const temp = () => mkdtempSync(join(tmpdir(), "fx-gate-cli-"));
 function setup(gate: Record<string, string[]>) {
   const home = temp();
   cpSync(FACTORY, join(home, ".factory"), { recursive: true });
-  const profile = JSON.parse(readFileSync(join(FACTORY, "profile.json"), "utf8"));
+  const profile = JSON.parse(readFileSync(join(FACTORY, "test", "fixtures", "profile.json"), "utf8"));
   writeFileSync(join(home, ".factory", "profile.json"), JSON.stringify({ ...profile, gate }));
   const repo = temp();
   const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, encoding: "utf8" });

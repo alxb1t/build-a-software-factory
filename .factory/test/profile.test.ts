@@ -91,8 +91,7 @@ test("loadProfile reads and checks a profile file", () => {
 });
 
 test("the shipped profile is valid", () => {
-  const p = loadProfile(fileURLToPath(new URL("../profile.json", import.meta.url)));
-  assert.equal(p.defaultBranch, "dev");
+  assert.doesNotThrow(() => loadProfile(fileURLToPath(new URL("../profile.json", import.meta.url))));
 });
 
 test("stationTimeoutMinutes is a positive number and defaults to 30", () => {
@@ -187,8 +186,8 @@ test("a bad test key is an error that names it", () => {
   assert.throws(() => parseProfile({ ...valid, test: { files: "x", command: "x {files}", extra: 1 } }), /unknown key: test\.extra/);
 });
 
-test("the factory's own profile names its test files and runs them with node --test", () => {
-  const own = loadProfile(fileURLToPath(new URL("../profile.json", import.meta.url)));
+test("the factory's own profile, the tests' fixture, names its test files and runs them with node --test", () => {
+  const own = loadProfile(fileURLToPath(new URL("fixtures/profile.json", import.meta.url)));
   assert.deepEqual(own.test, { files: "^\\.factory/test/.*\\.test\\.ts$", command: "node --test {files}" });
   assert.ok(new RegExp(own.test!.files).test(".factory/test/proof.test.ts"));
   assert.ok(!new RegExp(own.test!.files).test(".factory/src/proof.ts"));

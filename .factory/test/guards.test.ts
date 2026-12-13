@@ -39,11 +39,12 @@ test("the factory runs from a copy in a folder whose name has a space", () => {
   execFileSync("git", ["init", "-q", "-b", "dev"], { cwd: target });
   execFileSync("git", ["-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "first"], { cwd: target });
   const fx = join(dir, ".factory", "fx.ts");
+  const env = { ...process.env, FX_PROFILE: join(dir, ".factory", "test", "fixtures", "profile.json") };
   writeWork(workPath(target, "1"), { title: "T", brief: "", phases: [{ id: "1", title: "A", detail: "", proof: "test" }] });
-  const next = spawnSync(process.execPath, [fx, "next", "1", "--line", "bugfix", "--cwd", target], { encoding: "utf8" });
+  const next = spawnSync(process.execPath, [fx, "next", "1", "--line", "bugfix", "--cwd", target], { encoding: "utf8", env });
   assert.equal(next.status, 0, next.stderr);
   assert.equal(next.stdout.trim(), "station fx-build phase=1 model=sonnet");
-  const run = spawnSync(process.execPath, [fx, "run", "1", "--line", "bugfix", "--stub", "--cwd", target], { encoding: "utf8" });
+  const run = spawnSync(process.execPath, [fx, "run", "1", "--line", "bugfix", "--stub", "--cwd", target], { encoding: "utf8", env });
   assert.equal(run.status, 0, run.stderr);
 });
 
