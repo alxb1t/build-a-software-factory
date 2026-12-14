@@ -10,7 +10,7 @@ export const ROOT = execFileSync("git", ["rev-parse", "--show-toplevel"], { enco
 /** This package, wherever it is: its tools are its own dependencies. */
 export const TOOL_DIR = dirname(dirname(fileURLToPath(import.meta.url)));
 /** What a run leaves: the tools' own reports. Git-ignored. */
-export const outDir = (root: string): string => join(root, "metrics", "out");
+export const outDir = (root: string): string => join(root, ".metrics", "out");
 /** A tool this package depends on, by the name of its binary. */
 export const bin = (name: string): string => join(TOOL_DIR, "node_modules", ".bin", name);
 

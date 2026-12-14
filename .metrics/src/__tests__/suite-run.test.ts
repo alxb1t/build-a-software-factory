@@ -13,7 +13,7 @@ describe("runSuite, in a project of two modules and four test cases", () => {
   const said: string[] = [];
   beforeAll(() => {
     project = scratchProject();
-    out = join(project.root, "metrics/out");
+    out = join(project.root, ".metrics/out");
     ran = runSuite(project.root, CONFIG, out, (line) => said.push(line));
   });
   afterAll(() => {
@@ -68,7 +68,7 @@ describe("runSuite, when there is nothing to run", () => {
     const said: string[] = [];
     try {
       project.write("vitest.config.ts", "export default { this is not valid };\n");
-      expect(runSuite(project.root, CONFIG, join(project.root, "metrics/out"), (line) => said.push(line))).toBeNull();
+      expect(runSuite(project.root, CONFIG, join(project.root, ".metrics/out"), (line) => said.push(line))).toBeNull();
       expect(said.join("\n")).toMatch(/no coverage: the test run left no report \(vitest exited 1, and said .*vitest\.config/su);
     } finally {
       project.remove();

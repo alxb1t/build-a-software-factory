@@ -63,7 +63,7 @@ const measureSide = async (root: string, commit: string, config: Config, out: st
 /**
  * The block for a pull request, as markdown: what the working tree changes since its merge base with the default
  * branch. The head is measured where it is, the base in a checkout of its own; each runs its own tests with coverage
- * when the config names a vitest. Nothing is written into the repository but the tools' reports, under `metrics/out/`.
+ * when the config names a vitest. Nothing is written into the repository but the tools' reports, under `.metrics/out/`.
  */
 export const makeBlock = async ({ root = ROOT, log = () => {} }: BlockOptions = {}): Promise<string> => {
   const config = readConfig(root);

@@ -47,8 +47,8 @@ You need Node 22.18 or later, `git`, the GitHub CLI `gh` signed in, and Claude C
 
 ```sh
 (cd app && npm ci)        # the app and its tests
-(cd metrics && npm ci)    # the change impact report
-(cd shots && npm ci && npx playwright install chromium)    # optional: screenshots in the pull request
+(cd .metrics && npm ci)    # the change impact report
+(cd .shots && npm ci && npx playwright install chromium)    # optional: screenshots in the pull request
 ```
 
 Run an issue, from the repository's root, on a clean tree:

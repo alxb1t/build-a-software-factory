@@ -8,7 +8,7 @@ description. Nothing here is a gate: the numbers are read, by a person and by th
 Run from the repository root, on a clean tree, after the checks pass:
 
 ```
-npm --prefix metrics run impact
+npm --prefix .metrics run impact
 ```
 
 It prints the block on standard output, and nothing else; each step goes to standard error. It exits 0 with the
@@ -22,7 +22,7 @@ request adds one above it.
 
 On this repository the command takes 4 to 7 seconds: the head and the base each take about two, the test run the most.
 
-`npm --prefix metrics test` type-checks the package and runs its own tests: about 30 seconds.
+`npm --prefix .metrics test` type-checks the package and runs its own tests: about 30 seconds.
 
 ## Config
 
@@ -88,12 +88,12 @@ file. Inline `eslint-disable` comments are not honoured. The counts "over the li
 
 ## What a run leaves
 
-Only `metrics/out/`, which git ignores: the tools' own reports, for the head and, under `out/base/`, for the base.
+Only `.metrics/out/`, which git ignores: the tools' own reports, for the head and, under `out/base/`, for the base.
 Nothing is committed and no earlier run is needed.
 
 ## How it is built and tested
 
-`metrics/` is a package of its own, with its own `package-lock.json`: `npm install` inside it. Its tools are its own
+`.metrics/` is a package of its own, with its own `package-lock.json`: `npm install` inside it. Its tools are its own
 dependencies; only the test run uses the measured repository's vitest. `.npmrc` keeps npm's own lines off standard
 output.
 
@@ -103,8 +103,8 @@ the real ESLint, jscpd, dependency-cruiser, git and vitest. The command itself i
 
 ## In another TypeScript repository
 
-1. Copy `metrics/` to the root of the repository and run `npm install` in it. Keep the folder's name: what a run
-   leaves goes to `metrics/out/`.
+1. Copy `.metrics/` to the root of the repository and run `npm install` in it. Keep the folder's name: what a run
+   leaves goes to `.metrics/out/`.
 2. Write `metrics.config.json` at the root, with your folders, test pattern and extensions, and the tsconfig for
    coupling.
 3. For coverage, name in `vitest` the folder whose vitest runs your tests, and add `@vitest/coverage-v8` of the same

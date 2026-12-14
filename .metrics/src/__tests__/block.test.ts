@@ -7,7 +7,7 @@ import { makeBlock } from "../pr-block.js";
 import { bin, TOOL_DIR } from "../repo.js";
 import { type Scratch, scratchProject } from "./scratch.js";
 
-/** Runs the command in the project, as `npm --prefix metrics run impact` runs it. */
+/** Runs the command in the project, as `npm --prefix .metrics run impact` runs it. */
 const run = (project: Scratch): { status: number | null; stdout: string; stderr: string } => {
   const done = spawnSync(bin("tsx"), [join(TOOL_DIR, "src", "block.ts")], { cwd: project.root, encoding: "utf8" });
   return { status: done.status, stdout: done.stdout, stderr: done.stderr };

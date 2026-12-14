@@ -71,7 +71,7 @@ export const CONFIG: Config = { code: ["src"], testFile: "(^|/)__tests__/|\\.tes
 export const scratchProject = (): Scratch => {
   const made = scratchRepo();
   symlinkSync(join(TOOL_DIR, "node_modules"), join(made.root, "node_modules"));
-  made.write(".gitignore", "node_modules\n.cache/\nmetrics/out/\n");
+  made.write(".gitignore", "node_modules\n.cache/\n.metrics/out/\n");
   made.write("metrics.config.json", `${JSON.stringify(CONFIG, null, 2)}\n`);
   made.write("package.json", `${JSON.stringify({ name: "scratch", private: true, type: "module" })}\n`);
   // Its cache stays in the scratch folder: by default it would go through the link into this checkout.
