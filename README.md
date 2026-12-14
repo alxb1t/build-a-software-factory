@@ -16,8 +16,7 @@ npm run dev      # open the URL it prints; press S for the speaker notes
 npm run build    # a static site in slides/dist
 ```
 
-Online: <https://alxb1t.github.io/build-a-software-factory/>, deployed by
-[`.github/workflows/slides.yml`](.github/workflows/slides.yml) on every push that touches `slides/`.
+Online: <https://alxb1t.github.io/build-a-software-factory/>.
 
 ## The demo app
 

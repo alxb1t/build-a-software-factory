@@ -40,6 +40,13 @@
   margin: 0 auto;
   border-radius: 8px;
 }
+/* The playbook: its labels as large as its boxes allow, and the drawing taller. */
+.reveal .diagram[data-diagram="sdlc-base"] svg {
+  max-height: 560px;
+}
+.reveal .diagram[data-diagram="sdlc-base"] svg text[font-size="20px"] {
+  font-size: 24px;
+}
 .reveal .diagram + .credit,
 .reveal .credit {
   margin-top: 0.3em;
@@ -102,7 +109,7 @@
   gap: 0.6em;
 }
 .reveal .two-col .diagram {
-  flex: 0 0 64%;
+  flex: 0 0 72%;
 }
 .reveal .two-col .side {
   text-align: left;
@@ -193,6 +200,10 @@
 .reveal .pair pre {
   tab-size: 2;
 }
+/* Two wide panes: smaller code, so both fit the slide. */
+.reveal .pair.dense pre {
+  font-size: 0.34em;
+}
 .reveal .pair > .loop {
   flex: 1.3;
 }
@@ -204,11 +215,21 @@
   margin-top: 0.5em;
 }
 
-/* Verify: two browser windows, before and after, and the spec's Verify lines with their evidence. */
+/* Verify: the line's two screenshots, before and after, and the spec's Verify lines with their evidence. */
 .reveal .evidence {
   display: flex;
   gap: 1em;
   justify-content: center;
+}
+.reveal .evidence .shot {
+  flex: 1;
+  max-width: 420px;
+}
+.reveal .evidence .shot img {
+  display: block;
+  width: 100%;
+  margin: 0;
+  border-radius: 10px;
 }
 .reveal .browser {
   flex: 1;
@@ -242,14 +263,6 @@
   padding: 0.3em 0.8em;
   margin: 0.15em 0.5em;
   border-radius: 6px;
-}
-.reveal .browser .item.wrong {
-  background: #ffe3e3;
-  color: #c92a2a;
-}
-.reveal .browser .item.right {
-  background: #ebfbee;
-  color: #2b8a3e;
 }
 .reveal .browser .item:last-child {
   margin-bottom: 0.6em;
@@ -504,6 +517,15 @@
 }
 .reveal .demo .browser .bar {
   font-size: 0.85em;
+}
+.reveal .demo .step:first-child {
+  flex: 1.5;
+}
+.reveal .demo .browser .item {
+  gap: 0.6em;
+  padding: 0.3em 0.5em;
+  margin: 0.15em 0.3em;
+  white-space: nowrap;
 }
 .reveal .demo .issue {
   background: #fff;

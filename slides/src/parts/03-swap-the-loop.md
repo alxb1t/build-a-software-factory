@@ -23,7 +23,7 @@
 </div>
 
 Note:
-Draft. Swap the loop. Not "replace the person": split the person. The deploy and the logs stay dimmed: they come
+Swap the loop. Not "replace the person": split the person. The deploy and the logs stay dimmed: they come
 later, as lines of their own.
 
 ---
@@ -55,4 +55,4 @@ later, as lines of their own.
 It runs the tactics; you call the shots.**
 
 Note:
-Draft. The conclusion of the playbook part. The one thought, first time: stated.
+The conclusion of the playbook part. The one thought, first time: stated.

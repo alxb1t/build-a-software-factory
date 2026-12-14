@@ -11,6 +11,6 @@
 | | you call the shots | the grilling, and your sign-off |
 
 Note:
-Draft. The conclusion of the stations, and the answer to the start: the three words from "The Software Factory"
+The conclusion of the stations, and the answer to the start: the three words from "The Software Factory"
 (predictable, reliable, trustworthy) and the five rows from "Can we trust the prompt to make it?", each with the
 station that delivers it. The demo then fills in that table's factory column.

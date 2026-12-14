@@ -1,12 +1,12 @@
 ## Build
 
-<div class="pair">
+<div class="pair dense">
 <div>
 <h4>the spec, being built</h4>
 <pre><code>## 1. Sort prices as numbers
 - [<span class="fragment" data-fragment-index="2">x</span>] 1.1 Parse the price before sorting  <span class="fragment" data-fragment-index="2">gate ✓</span>
-- [<span class="fragment" data-fragment-index="3">x</span>] 1.2 Items without a price go last   <span class="fragment" data-fragment-index="3">gate ✓</span>
-- [ ] 1.3 Equal prices by shop rating     <span class="fragment" data-fragment-index="4">◀ now</span></code></pre>
+- [<span class="fragment" data-fragment-index="3">x</span>] 1.2 Dishes without a price go last  <span class="fragment" data-fragment-index="3">gate ✓</span>
+- [ ] 1.3 Equal prices by dish rating     <span class="fragment" data-fragment-index="4">◀ now</span></code></pre>
 <p class="fragment rhythm" data-fragment-index="0">each task: test first → code → gate → commit</p>
 </div>
 <div class="arrow fragment" data-fragment-index="1">→</div>
@@ -27,7 +27,7 @@
 </div>
 
 Note:
-Draft. Build: the spec from the plan, task by task. Each task: the test first, then the code, then the gate, then a
+Build: the spec from the plan, task by task. Each task: the test first, then the code, then the gate, then a
 commit and a tick. The gate is one command, the same for the agent, for CI and for you: format, lint, types, ast
 rules, secrets, the workflow's security, the tests, and every changed line covered. The gate runs between the tasks,
 so a broken step stops there and never piles up. At the end of the build: simplify. The gate is a draft in the

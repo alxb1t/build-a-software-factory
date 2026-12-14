@@ -5,7 +5,7 @@
 Thessaloniki AI Builders Meetup · 14 December 2026
 
 Note:
-Draft. How we use AI agents today.
+How we use AI agents today.
 
 ---
 
@@ -16,7 +16,7 @@ Draft. How we use AI agents today.
 <!-- diagram: one-task build -->
 
 Note:
-Draft. The same bugfix task. First the task; press: by hand, you in every step; press: one prompt, Claude will do
+The same bugfix task. First the task; press: by hand, you in every step; press: one prompt, Claude will do
 it, but the steps inside are a question mark.
 
 ---
@@ -32,7 +32,7 @@ it, but the steps inside are a question mark.
 | a review by someone else | your own eyes | it grades its own work | ? |
 
 Note:
-Draft. The factory's column stays "?" until the live run fills it in at the end.
+The factory's column stays "?" until the live run fills it in at the end.
 
 ---
 
@@ -41,13 +41,13 @@ Draft. The factory's column stays "?" until the live run fills it in at the end.
 How to achieve a predictable, reliable, trustworthy result
 
 Note:
-Draft. The teaser: the talk fills in the third column. We start one now and read the column at the end.
+The teaser: the talk fills in the third column. We start one now and read the column at the end.
 
 ---
 
 <img class="meme" src="img/software-factory-meme.png" alt="The bell-curve meme: both ends say 'just use Claude'; the middle cries agent swarms, harness engineering, factory-as-code">
 
 Note:
-Draft. The laugh: the room thinks "factory" means hype, and the meme says it first. The middle of the curve is the
+The laugh: the room thinks "factory" means hype, and the meme says it first. The middle of the curve is the
 buzzwords; both ends just use Claude. The talk agrees with both ends: the factory is no swarm, it is the playbook you
 already follow, run by Claude.

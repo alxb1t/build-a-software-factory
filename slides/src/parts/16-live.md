@@ -2,11 +2,11 @@
 
 <div class="demo">
 <div class="step"><h5>the app</h5>
-<div class="browser"><div class="bar"><span class="dots">●●●</span>localhost:3000</div><div class="caption">Price shop · Next.js</div><div class="item"><span>Headphones</span><span>€100</span></div><div class="item"><span>USB charger</span><span>€20</span></div><div class="item"><span>Phone case</span><span>€8</span></div></div>
+<div class="browser"><div class="bar"><span class="dots">●●●</span>localhost:3000</div><div class="caption">Thessaloniki Bites · Next.js</div><div class="item"><span>Greek salad</span><span>10,50&nbsp;€</span></div><div class="item"><span>Koulouri</span><span>1,20&nbsp;€</span></div><div class="item"><span>Mountain tea</span><span>2,20&nbsp;€</span></div></div>
 </div>
 <div class="arrow">→</div>
 <div class="step"><h5>its issue</h5>
-<div class="issue"><span class="state open">Open</span><b>Sort by price sorts prices as text</b><span class="num">#41</span></div>
+<div class="issue"><span class="state open">Open</span><b>Sort by "Price low to high" puts the Greek salad first</b><span class="num">#1</span></div>
 </div>
 <div class="arrow fragment" data-fragment-index="1">→</div>
 <div class="step fragment" data-fragment-index="1"><h5>its factory</h5>
@@ -15,14 +15,14 @@
 <div class="arrow fragment" data-fragment-index="2">→</div>
 <div class="step fragment" data-fragment-index="2"><h5>closed</h5>
 <div class="issue"><span class="state merged">Merged</span><b>Sort prices as numbers</b><span class="num">#42</span></div>
-<div class="issue"><span class="state closed">Closed</span><b>Sort by price sorts prices as text</b><span class="num">#41</span></div>
+<div class="issue"><span class="state closed">Closed</span><b>Sort by "Price low to high" puts the Greek salad first</b><span class="num">#1</span></div>
 </div>
 </div>
 
 <p class="demo-caption">An app, its factory, its issue: the factory closes the issue.</p>
 
 Note:
-Draft. Minute ~30: the theory is done. What happens now: we have an app, the app has its factory in the repository,
+Minute ~30: the theory is done. What happens now: we have an app, the app has its factory in the repository,
 and the app has an issue on GitHub. I close the issue with the factory, on stage. It works while the room asks
 questions and runs the factory on their own laptops. Press: the factory; press: the issue closed.
 
@@ -38,7 +38,7 @@ questions and runs the factory on their own laptops. Press: the factory; press: 
 </div>
 
 Note:
-Draft. The hands-on part: the room opens their laptops and runs the factory on the repository. What they need, and
+The hands-on part: the room opens their laptops and runs the factory on the repository. What they need, and
 the issues ready for them, come with the repository.
 
 ---
@@ -49,12 +49,12 @@ the issues ready for them, come with the repository.
 |---|---|---|---|
 | a predictable path | yes | no |<span class="yes"><b>✓</b> same stations, every change</span> |
 | the architecture kept | you keep it | no&nbsp;guarantee | <span class="yes"><b>✓</b> the gate, the layer rules</span> |
-| a known cost | your day | no |<span class="yes"><b>✓</b> $1.84, on the PR</span> |
+| a known cost | your day | no |<span class="yes"><b>✓</b> $0.76, on the PR</span> |
 | evidence of testing | your word | none |<span class="yes"><b>✓</b> before.png · after.png</span> |
 | a review by someone else | your own eyes | it grades its own work |<span class="yes"><b>✓</b> model B reviews A</span> |
 
 Note:
-Draft. The answer: the factory's column, filled in, each row with what makes it a yes. The
+The answer: the factory's column, filled in, each row with what makes it a yes. The
 numbers are the live run's.
 
 ---
@@ -74,7 +74,7 @@ numbers are the live run's.
 <p class="thought">The playbook you already follow can be run by an agent.<br>It runs the tactics; you call the shots.</p>
 
 Note:
-Draft. The summary, and what to do on Monday. Identify the playbook you already follow; write down its stages; make
+The summary, and what to do on Monday. Identify the playbook you already follow; write down its stages; make
 the quality gates that check each one; make the script that runs an agent for each stage. Start with one line: the
 bugfix line, since a bug brings its own acceptance test. The one thought, a last time.
 
@@ -88,4 +88,4 @@ bugfix line, since a bug brings its own acceptance test. The one thought, a last
 </div>
 
 Note:
-Draft. The last slide, on screen through the questions.
+The last slide, on screen through the questions.

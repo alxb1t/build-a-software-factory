@@ -47,7 +47,7 @@ function withDiagrams(markdown: string): string {
     const config = diagramConfigs[name];
     if (!source || !config) throw new Error(`No diagram named ${name}`);
     const svg = renderDiagram(source, config, mode).replace(/\r?\n/g, " ");
-    return `<div class="diagram mode-${mode}">${svg}</div>`;
+    return `<div class="diagram mode-${mode}" data-diagram="${name}">${svg}</div>`;
   });
 }
 

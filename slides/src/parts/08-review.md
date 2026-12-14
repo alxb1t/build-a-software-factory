@@ -21,7 +21,7 @@
 </div>
 
 Note:
-Draft. Review and fix. Nobody grades their own work (the old title, said aloud): the diff goes to two fresh reviewers on different models. One
+Review and fix. Nobody grades their own work (the old title, said aloud): the diff goes to two fresh reviewers on different models. One
 checks it against the spec and its Verify lines; one tries to break it. Their findings are written to disk, or as
 comments on the pull request, so they survive the session and the next round reads them. A third model fixes them,
 the gate runs, and the new diff goes back for review. Clean: on to verify. Still open after three rounds: halt and

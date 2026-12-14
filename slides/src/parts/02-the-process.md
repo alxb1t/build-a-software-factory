@@ -3,7 +3,7 @@
 <!-- diagram: sdlc-base build -->
 
 Note:
-Draft. The process was always there. Each key press adds the next box: tasks, build, pull request, the checks and
+The process was always there. Each key press adds the next box: tasks, build, pull request, the checks and
 the loop, production, the users, their requests; the loop closes.
 
 ---
@@ -27,5 +27,5 @@ the loop, production, the users, their requests; the loop closes.
 </div>
 
 Note:
-Draft. The developers' blocks highlighted: build the tasks, the loop, the pull request, making CI/CD green, QA, the
+The developers' blocks highlighted: build the tasks, the loop, the pull request, making CI/CD green, QA, the
 human review, the deploy and watching the logs.

@@ -11,7 +11,7 @@
 </div>
 
 Note:
-Draft. The suggestions open here: put the agent into your codebase. The ground comes first: the files the agent
+The suggestions open here: put the agent into your codebase. The ground comes first: the files the agent
 reads before any line runs.
 
 ---
@@ -27,7 +27,7 @@ reads before any line runs.
 </div>
 
 Note:
-Draft. The rules behind every station: verify ends in evidence, e2e drives the real app, review is someone else's,
+The rules behind every station: verify ends in evidence, e2e drives the real app, review is someone else's,
 a mistake fixed once is caught by the gate after, and merging has written rules.
 
 ---
@@ -42,7 +42,7 @@ a mistake fixed once is caught by the gate after, and merging has written rules.
 </div>
 
 Note:
-Draft. What the codebase gives the agent. Clean boundaries: less to guess, and a wrong guess fails at compile
+What the codebase gives the agent. Clean boundaries: less to guess, and a wrong guess fails at compile
 time. Senses: the agent checks the real system instead of guessing it. e2e rules: one e2e test per user
 journey, not per bug; a bug's reproduction at the lowest level that shows it; a fixed e2e budget. The e2e rules
 are to be discussed. No comments: a comment is a claim nothing checks, and the next agent reads it as truth; a
@@ -59,7 +59,7 @@ constraint becomes a type, a test or a lint rule.
 </div>
 
 Note:
-Draft. What the factory itself is made of. Deterministic code runs the line, the gate and the impact: the same
+What the factory itself is made of. Deterministic code runs the line, the gate and the impact: the same
 input, the same result, no tokens. The LLM only where judgement is needed: planning, building, reviewing. And the
 factory is measured like any software: its price, its time, its rounds per change, and improved from that data.
 
@@ -74,7 +74,7 @@ factory is measured like any software: its price, its time, its rounds per chang
 </div>
 
 Note:
-Draft. Each station gets the model it needs. The plan takes the most reasoning: it decides what gets built. The build
+Each station gets the model it needs. The plan takes the most reasoning: it decides what gets built. The build
 follows a spec with Verify lines, so less reasoning is enough, and cheaper. The review needs a strong model, and a
 different one from the builder's; the fix is narrow, so a lighter model does it.
 
@@ -93,7 +93,7 @@ different one from the builder's; the fix is narrow, so a lighter model does it.
 <p class="os-sandbox">macOS <code>sandbox-exec</code> · Linux <code>bubblewrap</code>: writes only in the repository, the network on an allowlist, no push, secrets unreadable</p>
 
 Note:
-Draft. An unattended agent runs commands nobody reads first. Four ways to hold it: none, the cloud, Docker, the OS's
+An unattended agent runs commands nobody reads first. Four ways to hold it: none, the cloud, Docker, the OS's
 own sandbox. The OS sandbox is what the factory uses on a laptop: Seatbelt on macOS, bubblewrap on Linux. Each run
 first proves a write outside the repository is refused, and a worker whose sandbox cannot start does not run.
 
@@ -103,9 +103,9 @@ first proves a write outside the repository is refused, and a worker whose sandb
 
 <div class="parallel">
 <div><h4>one worktree per issue</h4>
-<pre class="term"><code><span class="p">$</span> git worktree add ../shop-41 -b fix/41
-<span class="p">$</span> git worktree add ../shop-43 -b fix/43
-<span class="p">$</span> git worktree add ../shop-44 -b feat/44</code></pre></div>
+<pre class="term"><code><span class="p">$</span> git worktree add ../bites-1 -b fx/1
+<span class="p">$</span> git worktree add ../bites-5 -b fx/5
+<span class="p">$</span> git worktree add ../bites-13 -b fx/13</code></pre></div>
 <div class="arrow">→</div>
 <div><h4>rules to integrate them</h4>
 <ul>
@@ -117,7 +117,7 @@ first proves a write outside the repository is refused, and a worker whose sandb
 </div>
 
 Note:
-Draft. One line per issue, many at once: each agent gets its own git worktree, its own folder and branch, so no two
+One line per issue, many at once: each agent gets its own git worktree, its own folder and branch, so no two
 agents write the same files. The hard part is bringing them back: integrate one version at a time with main merged in
 first, resolve a conflict by fixed rules or halt and ask, bump the version, and run the gate again on the result.
 
@@ -133,7 +133,7 @@ first, resolve a conflict by fixed rules or halt and ask, bump the version, and 
 </div>
 
 Note:
-Draft. The attention span a person has is limited. The factory runs autonomously, so the person picks what gets
+The attention span a person has is limited. The factory runs autonomously, so the person picks what gets
 their attention: the important things get it, the rest runs on its own and the merge rules decide what needs a look.
 
 ---
@@ -148,7 +148,7 @@ their attention: the important things get it, the rest runs on its own and the m
 </div>
 
 Note:
-Draft. What we might not like. A line is slower than one prompt: the gate, the review rounds and the e2e all run, and
+What we might not like. A line is slower than one prompt: the gate, the review rounds and the e2e all run, and
 that time is what the quality costs. Once there is a line, you want it on many issues at once: every version runs its
 own gates and tests on the laptop, and the CPU becomes the limit. The way out: the cloud, or a new laptop. And you
 lose track of what is going on in the codebase: you no longer wrote it. The way back: the change impact trend,
