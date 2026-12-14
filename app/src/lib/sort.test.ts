@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DISHES } from "./dishes";
-import { sortDishes } from "./sort";
+import { SORT_OPTIONS, sortDishes } from "./sort";
 
 const prices = (sort: "price-asc" | "price-desc") =>
   sortDishes(DISHES, sort).map((d) => (d.priceOnRequest ? null : d.priceCents));
@@ -63,5 +63,11 @@ describe("sortDishes", () => {
     const before = DISHES.map((d) => d.id);
     sortDishes(DISHES, "reviews");
     expect(DISHES.map((d) => d.id)).toEqual(before);
+  });
+});
+
+describe("SORT_OPTIONS", () => {
+  it("The dropdown offers Most reviewed", () => {
+    expect(SORT_OPTIONS).toContainEqual({ value: "reviews", label: "Most reviewed" });
   });
 });

@@ -16,4 +16,8 @@ describe("menuPage", () => {
   it("falls back to the recommended order for an unknown sort", () => {
     expect(menuPage({ sort: "cheapest" }).dishes[0].rank).toBe(1);
   });
+
+  it("The menu sorts by most reviewed", () => {
+    expect(menuPage({ sort: "reviews" }).dishes[0].name).toBe("Koulouri");
+  });
 });

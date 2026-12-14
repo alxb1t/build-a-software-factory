@@ -7,6 +7,7 @@ export const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "price-asc", label: "Price low to high" },
   { value: "price-desc", label: "Price high to low" },
   { value: "rating", label: "Rating" },
+  { value: "reviews", label: "Most reviewed" },
 ];
 
 /** "Price on request" dishes always sort last on price sorts. */
