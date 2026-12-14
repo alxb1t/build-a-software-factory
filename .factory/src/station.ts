@@ -106,7 +106,7 @@ async function once(o: RunOptions, call: Call, given: { model: string | undefine
       prose: existsSync(prosePath) ? readFileSync(prosePath, "utf8") : "", issue: o.issue, line: o.line, station: name,
       phase: given.phase, work: given.work, ...call.at, ...(name === CUT ? { cut: cutInput(o) } : {}), ...(name === PLAN ? { plan: planInput(o) } : {}), gate: o.profile.gate.phase, rules, repoRules: o.profile.rules, rejected, outcomePath,
     });
-    result = await o.runner({ station: name, prompt, model: given.model, cwd: o.cwd, outcomePath, tools: o.profile.tools });
+    result = await o.runner({ station: name, prompt, model: given.model, cwd: o.cwd, outcomePath, tools: o.profile.tools, onActivity: o.activity });
     let outcome = readOutcome(outcomePath, name);
     if (outcome.status === "halt") outcome.why ??= "the station halted with no reason";
     if (result.exitCode !== 0 || result.isError) outcome = failed(outcome, result, o.profile.stationTimeoutMinutes);

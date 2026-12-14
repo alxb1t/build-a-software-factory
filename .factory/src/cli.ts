@@ -3,12 +3,13 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { answerPlan, notWaiting, openQuestions, waitsOnPlan } from "./answering.ts";
+import { processes, totalCost } from "./body.ts";
 import { checkIssue, checkLine, checkLogLine, UsageError } from "./check.ts";
 import { commentSink } from "./comment.ts";
 import { loadFacts } from "./facts.ts";
 import { interrupted, markerProblem } from "./interrupted.ts";
 import { runGate, type GateResult } from "./gate.ts";
-import { fileSink, logPath, openLog, readEvents, type Event, type Sink } from "./log.ts";
+import { fileSink, logPath, openLog, readEvents, type Event } from "./log.ts";
 import { LINES } from "./lines.ts";
 import { next, PHASED, type Decision } from "./next.ts";
 import { claudeRunner, stubRunner } from "./ports/claude.ts";
@@ -19,6 +20,7 @@ import { terminalPerson, type Person } from "./ports/person.ts";
 import { reposOf } from "./repos.ts";
 import { loadProfile } from "./profile.ts";
 import { putTreeBack, resume, run, runOneStation, withLock } from "./run.ts";
+import { colourOn, named, realTimer, stream, word, type Screen, type Stream } from "./stream.ts";
 
 const FACTORY_DIR = fileURLToPath(new URL("..", import.meta.url));
 
@@ -43,9 +45,13 @@ const USAGE = `usage:
 
 type Io = { out: (line: string) => void; err: (line: string) => void };
 
-export type Terminal = { person: Person; stdin: boolean; stdout: boolean };
+export type Terminal = { person: Person; stdin: boolean; stdout: boolean; screen?: Screen };
 
-const realTerminal = (): Terminal => ({ person: terminalPerson(), stdin: process.stdin.isTTY === true, stdout: process.stdout.isTTY === true });
+const realTerminal = (): Terminal => {
+  const stdout = process.stdout.isTTY === true;
+  const screen = stdout ? { write: (text: string) => void process.stdout.write(text), timer: realTimer, colour: colourOn(stdout, process.env) } : undefined;
+  return { person: terminalPerson(), stdin: process.stdin.isTTY === true, stdout, screen };
+};
 
 const COMMANDS = ["next", "run", "station", "status", "answer", "resume", "gate", "check"];
 
@@ -111,6 +117,14 @@ async function dispatch(argv: string[], io: Io, terminal: Terminal): Promise<num
   }
 
   const profile = loadProfile(process.env.FX_PROFILE || `${FACTORY_DIR}profile.json`);
+  // A halted or waiting run is not touched by hand: fx resume comes first.
+  const standing = command === "station" && startedOn ? next(loadFacts(cwd, issue, line!, events, profile.spec.dir), profile.models) : undefined;
+  if (standing?.kind === "halt" || standing?.kind === "wait") {
+    io.out(show(standing));
+    return EXIT[standing.kind];
+  }
+  const printer = command === "run" || command === "station" ? stream({ out: io.out, clock, screen: terminal.screen }) : undefined;
+  printer?.first(issue!, line!, startedOn !== undefined);
   const stub = args.values.stub || args.values["stub-halt"] !== undefined;
   const runner = stub ? stubRunner({ haltAt: args.values["stub-halt"] }) : claudeRunner(process.env, profile.stationTimeoutMinutes * 60);
 
@@ -124,19 +138,14 @@ async function dispatch(argv: string[], io: Io, terminal: Terminal): Promise<num
       return EXIT[decision.kind];
     }
     case "run": {
-      const decision = await run({ issue, line, profile, runner, sinks: [progress(io), ...sinks], clock, cwd, github: realGitHub, git: realGit, exec, checks: !stub, person: terminal.stdin && terminal.stdout ? terminal.person : undefined }).finally(() => comment?.flush());
-      io.out(show(decision));
+      const person = terminal.stdin && terminal.stdout ? printer!.quiet(terminal.person) : undefined;
+      const decision = await watched(printer!, terminal.screen, () => run({ issue, line, profile, runner, sinks: [printer!, ...sinks], activity: printer!.activity, clock, cwd, github: realGitHub, git: realGit, exec, checks: !stub, person })).finally(() => comment?.flush());
+      printer!.end(decision.kind, show(decision), totalCost(processes(readEvents(logPath(cwd, issue)))));
       return EXIT[decision.kind];
     }
     case "station": {
-      // A halted or waiting run is not touched by hand: fx resume comes first.
-      const decision = startedOn ? next(loadFacts(cwd, issue, line!, events, profile.spec.dir), profile.models) : undefined;
-      if (decision?.kind === "halt" || decision?.kind === "wait") {
-        io.out(show(decision));
-        return EXIT[decision.kind];
-      }
-      const outcome = await runOneStation({ issue, line, station: name, phase: args.values.phase, profile, runner, sinks, clock, cwd, github: realGitHub, git: realGit, exec, checks: !stub }).finally(() => comment?.flush());
-      io.out(`${name}${outcome.phase ? ` ${outcome.phase}` : ""}: ${withWhy(outcome.status, outcome.why)}`);
+      const outcome = await watched(printer!, terminal.screen, () => runOneStation({ issue, line, station: name, phase: args.values.phase, profile, runner, sinks: [printer!, ...sinks], activity: printer!.activity, clock, cwd, github: realGitHub, git: realGit, exec, checks: !stub })).finally(() => comment?.flush());
+      printer!.say([named(name, outcome.phase), ["", ": "], word(outcome.status), ["", outcome.why ? ` (${outcome.why})` : ""]]);
       return EXIT[outcome.status];
     }
     case "status":
@@ -209,15 +218,25 @@ function status(cwd: string, issue: string, events: Event[], models: Record<stri
   return [`issue ${issue} on line ${line}`, ...rows, ...open, `next: ${show(decision)}`];
 }
 
-/** A sink that prints each finished station as the run goes. */
-function progress(io: Io): Sink {
-  return {
-    write(e) {
-      const label = `${e.station}${e.phase ? ` ${e.phase}` : ""}`;
-      if (e.event === "station.finished") io.out(`  ${label}: ${withWhy(e.status, e.why)}`);
-      if (e.event === "station.rejected") io.out(`  ${label}: rejected on attempt ${e.attempt} (${String(e.why).replaceAll("\n", "; ")})`);
-    },
+async function watched<T>(printer: Stream, screen: Screen | undefined, work: () => Promise<T>): Promise<T> {
+  if (!screen) return work();
+  const signal = () => {
+    printer.stop();
+    if (process.listenerCount("SIGINT") === 1) process.exit(130);
   };
+  const exit = () => printer.stop();
+  const error = console.error;
+  console.error = (...args) => printer.aside(() => error(...args));
+  process.on("SIGINT", signal);
+  process.on("exit", exit);
+  try {
+    return await work();
+  } finally {
+    printer.stop();
+    console.error = error;
+    process.off("SIGINT", signal);
+    process.off("exit", exit);
+  }
 }
 
 /** A status, with its reason in brackets when there is one. */

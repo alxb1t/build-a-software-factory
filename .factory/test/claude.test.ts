@@ -51,7 +51,7 @@ test("the real runner starts the binary from FX_CLAUDE_BIN with the prompt on it
   const { args, cwd } = JSON.parse(readFileSync(join(dir, "argv.json"), "utf8"));
   assert.equal(args[0], "-p");
   assert.equal(readFileSync(join(dir, "prompt.txt"), "utf8"), job(dir).prompt, "nothing is added to the prompt");
-  assert.deepEqual(args.slice(1), ["--output-format", "json", "--model", "sonnet", "--permission-mode", "acceptEdits",
+  assert.deepEqual(args.slice(1), ["--output-format", "stream-json", "--verbose", "--model", "sonnet", "--permission-mode", "acceptEdits",
     "--allowedTools", "Read", "Bash", "--disallowedTools", "Bash(git push:*)", "Bash(gh:*)"]);
   assert.equal(cwd, realpathSync(dir));
   assert.equal(JSON.parse(readFileSync(join(dir, "fx-build.outcome.json"), "utf8")).status, "done");
@@ -187,4 +187,71 @@ test("a prompt of 300 KB reaches the binary whole, on its standard input, with n
   assert.equal(readFileSync(join(dir, "prompt.txt"), "utf8"), prompt);
   const { args } = JSON.parse(readFileSync(join(dir, "argv.json"), "utf8"));
   assert.ok(args.every((a: string) => a.length < 1000));
+});
+
+const tool = (name: string, input: Record<string, unknown>) => ({ type: "tool_use", id: `toolu_${name}`, name, input });
+
+function streamOf(cwd: string): string {
+  return [
+    { type: "system", subtype: "init", cwd, session_id: "s-1", tools: ["Read", "Bash"] },
+    { type: "assistant", message: { role: "assistant", content: [{ type: "text", text: "Reading the sort." }, tool("Read", { file_path: join(cwd, "app/src/lib/sort.ts") })] } },
+    { type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_Read", content: "export {}" }] } },
+    { type: "assistant", message: { content: [tool("Edit", { file_path: join(cwd, "app/src/lib/sort.ts"), old_string: "a", new_string: "b" }), tool("Write", { file_path: join(cwd, "notes.txt"), content: "x" })] } },
+    { type: "assistant", message: { content: [tool("Bash", { command: `npm test -- ${"x".repeat(100)}\necho second`, description: "Run the tests" })] } },
+    { type: "assistant", message: { content: [tool("Glob", { pattern: "**/*.ts" }), tool("Grep", { pattern: "sortBy", path: "app" }), tool("TodoWrite", { todos: [] })] } },
+    { type: "assistant", message: { content: [{ type: "text", text: "Done." }] } },
+    result,
+    { type: "system", subtype: "session_state_changed", state: "idle" },
+  ].map((line) => JSON.stringify(line)).join("\n") + "\n";
+}
+
+test("the real runner reads cost, tokens and models from the last result line of a stream, wherever it stands", async () => {
+  const dir = temp();
+  const r = await claudeRunner({ FX_CLAUDE_BIN: fakeClaude(dir, streamOf(realpathSync(dir))) })(job(dir));
+  assert.equal(r.isError, false);
+  assert.equal(r.costUsd, 0.25);
+  assert.equal(r.tokensIn, 1200);
+  assert.equal(r.tokensOut, 300);
+  assert.deepEqual(r.models, ["claude-sonnet-x", "claude-haiku-y"]);
+});
+
+test("a stream with no result line is an error", async () => {
+  const dir = temp();
+  const reply = streamOf(realpathSync(dir)).split("\n").filter((l) => !l.includes('"type":"result"')).join("\n");
+  const r = await claudeRunner({ FX_CLAUDE_BIN: fakeClaude(dir, reply) })(job(dir));
+  assert.equal(r.isError, true);
+  assert.equal(r.costUsd, undefined);
+});
+
+test("the runner gives one short line for each tool the model uses, as it uses it, a file relative to the checkout", async () => {
+  const dir = temp();
+  const seen: string[] = [];
+  await claudeRunner({ FX_CLAUDE_BIN: fakeClaude(dir, streamOf(realpathSync(dir))) })(job(dir, { onActivity: (text) => seen.push(text) }));
+  assert.deepEqual(seen, [
+    "Read app/src/lib/sort.ts",
+    "Edit app/src/lib/sort.ts",
+    "Write notes.txt",
+    `Bash npm test -- ${"x".repeat(68)}…`,
+    "Glob **/*.ts",
+    "Grep sortBy",
+    "TodoWrite",
+  ]);
+});
+
+test("a line of the stream that does not parse or has another shape is skipped, and the result is still read", async () => {
+  const dir = temp();
+  const reply = [
+    "not json",
+    "{\"type\": \"assistant\", \"message\": {\"content\": [{\"type\": \"tool_use\", \"name\": ",
+    JSON.stringify({ type: "assistant", message: { content: "plain" } }),
+    JSON.stringify({ type: "assistant" }),
+    JSON.stringify({ type: "assistant", message: { content: [null, { type: "tool_use" }, { type: "tool_use", name: "Read" }, tool("Bash", { command: 7 })] } }),
+    "[1, 2]",
+    JSON.stringify(tool("Read", { file_path: "a" })),
+    JSON.stringify(result),
+  ].join("\n");
+  const seen: string[] = [];
+  const r = await claudeRunner({ FX_CLAUDE_BIN: fakeClaude(dir, reply) })(job(dir, { onActivity: (text) => seen.push(text) }));
+  assert.deepEqual(seen, ["Read", "Bash"]);
+  assert.equal(r.costUsd, 0.25);
 });

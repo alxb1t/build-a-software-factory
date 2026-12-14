@@ -3,6 +3,7 @@
 A small software factory. A deterministic script decides what happens next on a **line** (a sequence of
 **stations**); a model is called only to do one station, as one fresh `claude -p` process. The script prepares
 each station's input and checks its result itself: a station's "done" is a claim in a file, never the fact.
+[docs/how-it-works.md](docs/how-it-works.md) shows the same in diagrams, to read before this page.
 
 - **Line**: a table of stations (`src/lines.ts`). `bugfix` = fx-build, fx-simplify, fx-converge, fx-release;
   `feature` = fx-cut, fx-build, fx-simplify, fx-converge, fx-release; `planned` = fx-plan, then the stations of `feature`.
@@ -43,6 +44,24 @@ fetch. A run going on goes back to its own branch. `run.started` logs the branch
 with `origin/<defaultBranch>` (or `<defaultBranch>`), and `from`, the commit HEAD was at when the run began: the
 base for a new branch, the branch's head when the run stays on one that holds other work. `fx station` on an issue with no run starts it the same way,
 and a `--phase` the work order lacks is a usage error before any branch is created or switched.
+
+`fx run` prints what it does as it does it (`src/stream.ts`, a sink beside the log file). Its first line comes before
+anything else, the fetch included: `fx: issue 1 on line bugfix`, with `, going on` when the run goes on from where it
+stopped. Every line starts with the time since the command started, `m:ss`, then one line an event: `run.started`
+(`branch fx/1 from 66cb926`, and `, default branch not fetched`), `work.read` (`work order: 2 phases`), a station
+started (`fx-build 1 started (sonnet)`, `, attempt 2` on a later one), each gate step (`  gate phase: ok 0.8s  <command>`),
+its checks (`  checks ok` or `  checks failed: commit, gate`), a rejected attempt, a ticked phase, an accepted cut, a
+plan's rounds, asked questions, answers and settling, a review or fix step of fx-converge started and finished (with
+its seconds and cost) and its round's findings counted, each evidence command, the push and the pull request, and a
+station finished (`fx-build 1 done in 41s, $0.38: <why>`, `halt` or `ask` in the place of `done`). Other events print
+nothing. The last line is `done in 1m 28s, $0.74`, the whole run's cost summed over the processes in the log as the
+pull request's description sums it, or the halt or wait as `fx next` prints it with `(in <time>, <cost>)` after it.
+`fx station` prints the same lines for its station, then `<station>: <status> (<why>)`; `--stub` runs print them too.
+When standard output is a terminal the lines are coloured unless `NO_COLOR` is set (the time and detail lines dim, a
+station bold cyan, `done` and `ok` green, `rejected`, `halt`, `failed` and `red` red, `ask`, `wait` and `not available`
+yellow, a url underlined), and while a station or a step runs one more line at the bottom, `  fx-build 1 working 0:23`,
+is rewritten every second. It is erased before each other line, what the model process or the factory writes to stderr included, while a person is asked the plan's questions, and when
+the run ends, halts or is interrupted. Not at a terminal the lines are plain text and there is no such line.
 
 The work order and `brief.md` beside it are read once, `work.read` logging the phases and a hash of both files. When
 either changes afterwards the run halts: put them back as they were, or delete the run's log to start anew. A title
@@ -353,7 +372,12 @@ node .factory/fx.ts check                            the factory's own tests
 All take `--cwd <dir>` for the target checkout. The profile is the file `FX_PROFILE` names when it is set and not empty, `profile.json` beside `fx.ts` otherwise.
 Exit codes: 0 done or a station, 1 error, 2 usage, 3 halt, 4 wait, 5 a gate that is not ok.
 The real runner's binary is `FX_CLAUDE_BIN` (default `claude`); it is killed after the profile's
-`stationTimeoutMinutes` (default 30), and may use the profile's `tools.allow` and not `tools.deny`. One run at a
+`stationTimeoutMinutes` (default 30), and may use the profile's `tools.allow` and not `tools.deny`. It is started
+with `--output-format stream-json --verbose`, one JSON object a line as it works; the usage, the cost and `is_error`
+come from the last line of type `result`, wherever it stands, and no such line is an error. Each tool the model uses
+is printed by `fx run` and `fx station` as it happens, a dim indented line under the station: `    · Read app/src/lib/sort.ts`
+(a file relative to the checkout, a command's first line, a pattern, or the tool's name). These lines are for the
+eye: they are not in the log, and a line of the stream that does not read is skipped. One run at a
 time per issue: `<issue>.lock` beside the log.
 
 ## Layout

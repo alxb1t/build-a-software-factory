@@ -9,7 +9,7 @@ import { main, show, type Terminal } from "../src/cli.ts";
 import type { Ask, Person } from "../src/ports/person.ts";
 import { workPath } from "../src/order.ts";
 import { writeWork } from "../src/work.ts";
-import { fakeGhOnPath } from "./fake-gh.ts";
+import { fakeGhOnPath, recordingGh } from "./fake-gh.ts";
 import { scratch } from "./scratch.ts";
 
 fakeGhOnPath();
@@ -40,6 +40,8 @@ function setup() {
   return { cwd, fx };
 }
 
+const bare = (line: string) => line.replace(/^\d+:\d\d /, "");
+
 // A hand-written work order for issue 1 with these phase ids.
 function withWork(cwd: string, ...ids: string[]) {
   writeWork(workPath(cwd, "1"), { title: "T", brief: "B", phases: ids.map((id) => ({ id, title: `Phase ${id}`, detail: "", proof: "test" as const })) });
@@ -67,7 +69,8 @@ test("run --stub walks bugfix to done, then next says done", async () => {
   const { cwd, fx } = setup();
   const r = await fx("run", "1", "--line", "bugfix", "--stub");
   assert.equal(r.code, 0);
-  assert.equal(r.out.at(-1), "done");
+  assert.equal(r.out[0], "0:00 fx: issue 1 on line bugfix");
+  assert.match(r.out.at(-1)!, /^\d+:\d\d done in \d+s, \$0\.00$/);
   assert.deepEqual((await fx("next", "1", "--line", "bugfix")).out, ["done"]);
   assert.deepEqual((await fx("next", "1")).out, ["done"], "the line is read from the log when not given");
   assert.ok(!readFileSync(join(cwd, ".tmp", "factory", "runs", "1.jsonl"), "utf8").includes("station.checked"), "a stub is not checked");
@@ -77,7 +80,7 @@ test("a stub halt exits 3, status shows it, resume and run finish the line", asy
   const { fx } = setup();
   const halted = await fx("run", "1", "--line", "bugfix", "--stub-halt", "fx-converge");
   assert.equal(halted.code, 3);
-  assert.match(halted.out.at(-1)!, /^halt fx-converge: stub — needs: /);
+  assert.match(bare(halted.out.at(-1)!), /^halt fx-converge: stub — needs: /);
 
   const status = await fx("status", "1");
   assert.equal(status.code, 0);
@@ -90,7 +93,8 @@ test("a stub halt exits 3, status shows it, resume and run finish the line", asy
   assert.equal(resumed.code, 0);
   const done = await fx("run", "1", "--stub");
   assert.equal(done.code, 0);
-  assert.equal(done.out.at(-1), "done");
+  assert.equal(bare(done.out[0]), "fx: issue 1 on line bugfix, going on");
+  assert.match(bare(done.out.at(-1)!), /^done in /);
 });
 
 test("station runs one station by hand and logs it", async () => {
@@ -98,7 +102,7 @@ test("station runs one station by hand and logs it", async () => {
   withWork(cwd, "1");
   const r = await fx("station", "fx-build", "1", "--line", "bugfix", "--stub");
   assert.equal(r.code, 0);
-  assert.deepEqual(r.out, ["fx-build 1: done (stub)"]);
+  assert.deepEqual(r.out.map(bare).slice(-2), ["fx-build 1 done in 0s: stub", "fx-build 1: done (stub)"]);
   assert.match((await fx("status", "1")).out.join("\n"), /fx-build 1\s+done/);
 });
 
@@ -238,7 +242,7 @@ test("a torn last line: resume is not lost, and run finishes the line", async ()
   assert.equal(readFileSync(path, "utf8").split("\n").filter((l) => l.includes("halt.cleared")).length, 1);
   const r = await fx("run", "1", "--stub");
   assert.equal(r.code, 0);
-  assert.equal(r.out.at(-1), "done");
+  assert.match(bare(r.out.at(-1)!), /^done in /);
 });
 
 test("run with an unknown line is exit 2 and the issue can still be run on a real line", async () => {
@@ -326,7 +330,7 @@ test("the exit codes: wait is 4 from run and from station, halt is 3, a thrown e
 
   const asked = fx("ask", "run", "1", "--line", "bugfix");
   assert.equal(asked.status, 4);
-  assert.match(asked.stdout, /wait fx-build on person: which file\?\n$/);
+  assert.match(asked.stdout, /wait fx-build on person: which file\? \(in \d+s, \$0\.00\)\n$/);
   const next = fx("ask", "next", "1").stdout;
   for (const name of ["fx-build", "fx-release"]) {
     const refused = fx("done", "station", name, "1");
@@ -348,7 +352,7 @@ test("status shows fx-build one row a phase, and the run prints each phase as it
   const { cwd, fx } = setup();
   withWork(cwd, "1", "2");
   const r = await fx("run", "1", "--line", "bugfix", "--stub-halt", "fx-converge");
-  assert.deepEqual(r.out.slice(0, 2), ["  fx-build 1: done (stub)", "  fx-build 2: done (stub)"]);
+  assert.deepEqual(r.out.map(bare).filter((l) => / done/.test(l)).slice(0, 2), ["fx-build 1 done in 0s: stub", "fx-build 2 done in 0s: stub"]);
   assert.deepEqual((await fx("status", "1")).out.slice(1, 5),
     ["  fx-build 1   done (stub)", "  fx-build 2   done (stub)", "  fx-simplify  done (stub)", "  fx-converge  halt (stub)"]);
 });
@@ -365,13 +369,14 @@ test("a feature run with no work order halts at fx-build with exit 3, naming the
   const { cwd, fx } = setup();
   const r = await fx("run", "1", "--line", "feature", "--stub");
   assert.equal(r.code, 3);
-  assert.equal(r.out.at(-1), `halt fx-build: no work order — needs: a work order at ${workPath(cwd, "1")}`);
+  assert.equal(bare(r.out.at(-1)!).replace(/ \(in .*\)$/, ""), `halt fx-build: no work order — needs: a work order at ${workPath(cwd, "1")}`);
 });
 
 test("station fx-build --phase runs that phase by hand; --phase is for station fx-build only", async () => {
   const { cwd, fx } = setup();
   withWork(cwd, "1", "2");
-  assert.deepEqual(await fx("station", "fx-build", "1", "--line", "bugfix", "--phase", "2", "--stub"), { code: 0, out: ["fx-build 2: done (stub)"], err: [] });
+  const two = await fx("station", "fx-build", "1", "--line", "bugfix", "--phase", "2", "--stub");
+  assert.deepEqual({ ...two, out: two.out.map(bare).at(-1) }, { code: 0, out: "fx-build 2: done (stub)", err: [] });
   assert.deepEqual((await fx("next", "1", "--line", "bugfix")).out, ["station fx-build phase=1 model=sonnet"], "phase 2 out of turn is manual");
   for (const args of [["station", "fx-converge", "1", "--phase", "1"], ["run", "1", "--phase", "1"], ["next", "1", "--phase", "1"], ["station", "fx-build", "1", "--phase", "9"]]) {
     assert.equal((await fx(...args, "--line", "bugfix", "--stub")).code, 2, args.join(" "));
@@ -391,10 +396,12 @@ echo '{"type": "result"}'
   chmodSync(bin, 0o755);
   const r = spawnSync(process.execPath, [FX, "run", "1", "--line", "bugfix", "--cwd", cwd], { encoding: "utf8", env: { ...process.env, FX_CLAUDE_BIN: bin } });
   assert.equal(r.status, 3, r.stderr);
-  const out = r.stdout.split("\n");
-  assert.match(out[0], /^  fx-build 1: rejected on attempt 1 \(clean: the station left uncommitted changes; commit: the station made no commit\)$/);
-  assert.match(out[1], /^  fx-build 1: rejected on attempt 2 /);
-  assert.match(out.at(-2)!, /^halt fx-build: clean: the station left uncommitted changes; .* — needs: fix the cause, then fx resume$/);
+  const out = r.stdout.split("\n").map(bare);
+  const rejected = out.filter((l) => l.includes("rejected"));
+  assert.match(rejected[0], /^fx-build 1 rejected on attempt 1: clean: the station left uncommitted changes; commit: the station made no commit$/);
+  assert.match(rejected[1], /^fx-build 1 rejected on attempt 2: /);
+  assert.ok(out.indexOf(rejected[0]) < out.indexOf(rejected[1]) && out.indexOf(rejected[1]) < out.length - 2, "each as it goes, before the end");
+  assert.match(out.at(-2)!, /^halt fx-build: clean: the station left uncommitted changes; .* — needs: fix the cause, then fx resume \(in \d+s, \$0\.00\)$/);
 });
 
 test("station on a dirty tree is a usage error that leaves the person's edit and file where they are", () => {
@@ -418,7 +425,7 @@ test("station on a dirty tree is a usage error that leaves the person's edit and
 test("station as the first command on an issue starts the run like run does: the work order, the branch, run.started, then the phase", async () => {
   const { cwd, fx } = setup();
   const r = await fx("station", "fx-build", "1", "--line", "bugfix", "--stub");
-  assert.deepEqual(r, { code: 0, out: ["fx-build 1: done (stub)"], err: [] });
+  assert.deepEqual({ ...r, out: r.out.map(bare).at(-1) }, { code: 0, out: "fx-build 1: done (stub)", err: [] });
   assert.match(readFileSync(workPath(cwd, "1"), "utf8"), /^# Issue 1\n/);
   assert.equal(execFileSync("git", ["branch", "--show-current"], { cwd, encoding: "utf8" }).trim(), "fx/1");
   const events = readFileSync(join(cwd, ".tmp", "factory", "runs", "1.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l).event);
@@ -503,7 +510,7 @@ test("run not at a terminal stops at the plan's questions with exit 4, its last 
   for (const terminal of [nobody(), tty(fakePerson(), true, false), tty(fakePerson(), false, true)]) {
     const r = await s.fx(terminal, "run", "1", "--line", "planned");
     assert.equal(r.code, 4);
-    assert.match(r.out.at(-1)!, /^wait fx-plan on person: .*fx answer 1$/);
+    assert.match(bare(r.out.at(-1)!), /^wait fx-plan on person: .*fx answer 1 \(in \d+s, \$0\.00\)$/);
     assert.deepEqual((terminal.person as ReturnType<typeof fakePerson>).asked, []);
   }
 });
@@ -523,7 +530,7 @@ test("answer asks each open question, writes what is typed and the recommended a
   assert.deepEqual(s.events().at(-1)?.event, "halt.cleared");
   const goes = await s.fx(nobody(), "run", "1");
   assert.equal(goes.code, 4);
-  assert.match(goes.out.at(-1)!, /^wait fx-cut on person: stop here$/);
+  assert.match(bare(goes.out.at(-1)!), /^wait fx-cut on person: stop here \(in \d+s, \$0\.00\)$/);
   assert.equal(s.events().findLast((e) => e.event === "station.finished" && e.station === "fx-plan")?.why, "settled: 3 decisions in 2 rounds");
 });
 
@@ -579,7 +586,7 @@ test("run at a terminal asks the plan's questions there and goes on with the nex
   const person = fakePerson("", "by price");
   const r = await s.fx(tty(person), "run", "1", "--line", "planned");
   assert.equal(r.code, 4);
-  assert.equal(r.out.at(-1), "wait fx-cut on person: stop here");
+  assert.match(bare(r.out.at(-1)!), /^wait fx-cut on person: stop here \(in \d+s, \$0\.00\)$/);
   assert.deepEqual(person.asked, planQuestions);
   assert.deepEqual(person.closedAfter, [2]);
   assert.deepEqual(s.answers().map((a) => [a.n, a.answer, a.by]), [[2, "all of them", "recommended"], [3, "by price", "person"]]);
@@ -612,4 +619,72 @@ test("status on a run that waits on fx-plan lists the open questions under its r
   const later = (await s.fx(nobody(), "status", "1")).out.join("\n");
   assert.ok(!later.includes("Q2"));
   assert.match(later, /Q3 Which order\?/);
+});
+
+test("run at a terminal prints its lines in colour and leaves no alive line behind", async () => {
+  const { cwd } = setup();
+  const written: string[] = [];
+  let stopped = 0;
+  const screen = { write: (s: string) => void written.push(s), timer: { every: () => () => void stopped++ }, colour: true };
+  const out: string[] = [];
+  const code = await main(["run", "1", "--line", "bugfix", "--stub", "--cwd", cwd], { out: (s) => out.push(s), err: () => {} }, { ...tty(fakePerson()), screen });
+  assert.equal(code, 0);
+  assert.equal(out[0], "\x1b[2m0:00\x1b[0m fx: issue 1 on line bugfix");
+  assert.ok(out.some((l) => l.includes("\x1b[1;36mfx-build 1\x1b[0m \x1b[32mdone\x1b[0m")), out.join("\n"));
+  assert.ok(written.some((w) => w.includes("fx-build 1") && w.includes(" working 0:0")), written.join("|"));
+  assert.equal(written.at(-1), "\r\x1b[2K");
+  assert.ok(stopped >= 1);
+});
+
+test("run prints what the model does between the station's start and its end", () => {
+  const { cwd } = setup();
+  const bin = join(scratch("fx-bin-"), "busy-claude.mjs");
+  writeFileSync(bin, `#!/usr/bin/env node
+import { basename, join } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
+const path = readFileSync(0, "utf8").match(/\`([^\`]+\\.json)\`/)[1];
+const tool = (name, input) => JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", name, input }] } });
+console.log(tool("Read", { file_path: join(process.cwd(), "app/src/lib/sort.ts") }));
+console.log(tool("Bash", { command: "npm test" }));
+writeFileSync(path, JSON.stringify({ station: basename(path).replace(".outcome.json", ""), status: "halt", why: "stop here" }));
+console.log(JSON.stringify({ type: "result" }));
+`);
+  chmodSync(bin, 0o755);
+  const r = spawnSync(process.execPath, [FX, "run", "1", "--line", "bugfix", "--cwd", cwd], { encoding: "utf8", env: { ...process.env, FX_CLAUDE_BIN: bin } });
+  assert.equal(r.status, 3, r.stderr);
+  const out = r.stdout.split("\n").map(bare);
+  const started = out.findIndex((l) => /^fx-build( 1)? started/.test(l));
+  const read = out.indexOf("    · Read app/src/lib/sort.ts");
+  const ended = out.findIndex((l) => /^fx-build( 1)? halt/.test(l));
+  assert.ok(started >= 0 && started < read && read + 1 < ended, out.join("\n"));
+  assert.equal(out[read + 1], "    · Bash npm test");
+});
+
+test("what goes to stderr mid-station, from the model process or the factory, erases the alive line first and draws it again after", async (t) => {
+  const { cwd } = setup();
+  const bin = join(scratch("fx-noisy-"), "claude");
+  writeFileSync(bin, `#!/bin/sh
+cat >/dev/null
+echo "claude warning on stderr" >&2
+echo '{"type":"result"}'
+`);
+  chmodSync(bin, 0o755);
+  const before = process.env.FX_CLAUDE_BIN;
+  process.env.FX_CLAUDE_BIN = bin;
+  t.after(() => void (before === undefined ? delete process.env.FX_CLAUDE_BIN : (process.env.FX_CLAUDE_BIN = before)));
+  recordingGh(t, { stdout: `{"title":"T","body":"B"}` });
+  const seen: string[] = [];
+  t.mock.method(console, "error", (text: string) => void seen.push(text));
+  const screen = { write: (text: string) => void seen.push(text), timer: { every: () => () => {} }, colour: false };
+  const person: Person = { ask: async () => "", close: () => {} };
+
+  await main(["station", "fx-build", "1", "--line", "bugfix", "--cwd", cwd], { out: () => {}, err: () => {} }, { person, stdin: false, stdout: true, screen });
+
+  for (const stderr of [/^claude warning on stderr$/, /^fx: the issue comment failed: /]) {
+    const at = seen.findIndex((s) => stderr.test(s));
+    assert.notEqual(at, -1, `${stderr} in ${JSON.stringify(seen)}`);
+    if (seen.slice(0, at).some((s) => s.includes(" working "))) assert.equal(seen[at - 1], "\r\x1b[2K", `erased before ${seen[at]}`);
+  }
+  const at = seen.indexOf("claude warning on stderr");
+  assert.match(seen[at + 1], / working \d/);
 });

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { exec } from "../src/ports/exec.ts";
+import { exec, spawnAndCollect } from "../src/ports/exec.ts";
 import { scratch } from "./scratch.ts";
 
 const temp = () => realpathSync(scratch("fx-exec-"));
@@ -103,4 +103,12 @@ test("with apart each stream keeps its own last keepBytes, and the outputFile ge
 test("with apart a timeout returns what each stream had written", async () => {
   const r = await exec({ command: "echo out; echo err >&2; sleep 27.3", cwd: temp(), timeoutSeconds: 1, apart: true });
   assert.deepEqual({ exitCode: r.exitCode, output: r.output, errors: r.errors }, { exitCode: 124, output: "out\n", errors: "err\n" });
+});
+
+test("each line of standard output is given as it arrives, split on newlines across chunks, a last line without one at the end", async () => {
+  const lines: string[] = [];
+  const script = "printf 'one\\ntw'; sleep 0.2; printf 'o\\n\\nthr'; sleep 0.2; printf 'ee\\nfour'";
+  const r = await spawnAndCollect("sh", ["-c", script], temp(), 30, undefined, undefined, undefined, undefined, (line) => lines.push(line));
+  assert.deepEqual(lines, ["one", "two", "", "three", "four"]);
+  assert.equal(r.stdout, "one\ntwo\n\nthree\nfour");
 });

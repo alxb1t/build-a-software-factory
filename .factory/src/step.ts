@@ -12,7 +12,7 @@ export const phaseGate = (o: RunOptions) => () => runGate({ tier: "phase", profi
   sinks: [fileSink(logPath(o.cwd, o.issue)), ...o.sinks], issue: o.issue, line: o.line });
 
 export function ranStep(o: RunOptions, call: { station: string; prompt: string; model: string | undefined; outcomePath: string }): Promise<Ran> {
-  return o.runner({ ...call, cwd: o.cwd, tools: o.profile.tools })
+  return o.runner({ ...call, cwd: o.cwd, tools: o.profile.tools, onActivity: o.activity })
     .catch((error: Error) => ({ exitCode: 1, seconds: 0, isError: true, why: `the runner failed: ${error.message}` }));
 }
 

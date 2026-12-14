@@ -33,6 +33,7 @@ export type RunOptions = {
   exec: Exec;
   checks: boolean;
   person?: Person;
+  activity?: (text: string) => void;
 };
 
 export async function run(o: RunOptions): Promise<Decision> {
