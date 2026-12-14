@@ -5,5 +5,5 @@ model: sonnet
 
 ## 2. "Most reviewed" in the sort options, and through the API
 model: sonnet
-- [ ] 2.1 A failing test for the scenarios "The option is last", in `app/src/lib/sort.test.ts` (the last entry of `SORT_OPTIONS` equals `{ value: "reviews", label: "Most reviewed" }` and the one before it has the value `rating`), and "The API sorts by most reviewed", in `app/src/lib/menu.test.ts` (`menuPage({ sort: "reviews" })` gives Koulouri first and Gyros pita second); the existing test of `sort: "cheapest"` stays and proves "An unknown sort still falls back"
-- [ ] 2.2 In `app/src/lib/sort.ts`, append `{ value: "reviews", label: "Most reviewed" }` to `SORT_OPTIONS`, after Rating; `menu.ts`, `route.ts` and `Menu.tsx` need no change
+- [x] 2.1 A failing test for the scenarios "The option is last", in `app/src/lib/sort.test.ts` (the last entry of `SORT_OPTIONS` equals `{ value: "reviews", label: "Most reviewed" }` and the one before it has the value `rating`), and "The API sorts by most reviewed", in `app/src/lib/menu.test.ts` (`menuPage({ sort: "reviews" })` gives Koulouri first and Gyros pita second); the existing test of `sort: "cheapest"` stays and proves "An unknown sort still falls back"
+- [x] 2.2 In `app/src/lib/sort.ts`, append `{ value: "reviews", label: "Most reviewed" }` to `SORT_OPTIONS`, after Rating; `menu.ts`, `route.ts` and `Menu.tsx` need no change
