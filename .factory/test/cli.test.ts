@@ -115,6 +115,48 @@ test("usage errors exit 2", async () => {
   }
 });
 
+test("a usage error is the problem and one line that points to fx help", async () => {
+  const { fx } = setup();
+  for (const [args, problem] of [[["fly"], "unknown command: fly"], [["next"], "next needs an issue"]] as const) {
+    const r = await fx(...args);
+    assert.equal(r.code, 2);
+    assert.deepEqual(r.err, [`fx: ${problem}\nfx help shows the usage`]);
+    assert.deepEqual(r.out, []);
+  }
+  for (const args of [["next", "1", "--colour"], ["next", "1", "--line"]]) {
+    const r = await fx(...args);
+    assert.equal(r.code, 2);
+    const lines = r.err.join("\n").split("\n");
+    assert.equal(lines.length, 2, args.join(" "));
+    assert.match(lines[0], /^fx: /);
+    assert.equal(lines[1], "fx help shows the usage");
+  }
+});
+
+test("fx help, --help and -h print the usage text to standard output and exit 0", async () => {
+  const { fx } = setup();
+  for (const word of ["help", "--help", "-h"]) {
+    const r = await fx(word);
+    assert.equal(r.code, 0, word);
+    assert.match(r.out.join("\n"), /^usage:\n  fx next /, word);
+    assert.match(r.out.join("\n"), /fx help, --help, -h/, word);
+    assert.deepEqual(r.err, [], word);
+  }
+});
+
+test("fx with no command prints the problem and the usage text, and exits 2", async () => {
+  const { fx } = setup();
+  const r = await fx();
+  assert.equal(r.code, 2);
+  assert.match(r.err.join("\n"), /^fx: no command\nusage:\n  fx next /);
+  assert.deepEqual(r.out, []);
+});
+
+test("the README lists fx help among the commands", () => {
+  const readme = readFileSync(fileURLToPath(new URL("../README.md", import.meta.url)), "utf8");
+  assert.match(readme, /^node \.factory\/fx\.ts help +.*--help.*-h/m);
+});
+
 test("the usage text names fx-converge among the stations the script checks", async () => {
   const { fx } = setup();
   assert.match((await fx()).err.join("\n"), /check fx-build, fx-simplify and fx-converge themselves/);

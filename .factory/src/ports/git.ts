@@ -29,6 +29,8 @@ export type Git = {
   mergeIn(cwd: string, ref: string): Promise<string[]>;
   abortStopped(cwd: string, branch: string, ref: string): Promise<boolean>;
   push(cwd: string, branch: string, limitMs?: number): Promise<void>;
+  deleteRemoteBranch(cwd: string, branch: string): Promise<boolean>;
+  deleteBranch(cwd: string, branch: string): Promise<void>;
   commitFile(cwd: string, path: string, subject: string): Promise<string>;
   originRepo(cwd: string): Promise<string | undefined>;
 };
@@ -245,6 +247,19 @@ export async function push(cwd: string, branch: string, limitMs = PUSH_LIMIT_MS)
   await gitWithin(limitMs, cwd, "push", "-q", "-u", "origin", branch);
 }
 
+export async function deleteRemoteBranch(cwd: string, branch: string): Promise<boolean> {
+  if (!(await git(cwd, "remote", "get-url", "origin").then(() => true, () => false))) return false;
+  return gitWithin(PUSH_LIMIT_MS, cwd, "push", "-q", "origin", "--delete", branch).then(() => true, async (error: Error) => {
+    if (!/remote ref does not exist/.test(error.message)) throw error;
+    await git(cwd, "update-ref", "-d", `refs/remotes/origin/${branch}`);
+    return false;
+  });
+}
+
+export async function deleteBranch(cwd: string, branch: string): Promise<void> {
+  await git(cwd, "branch", "-qD", branch);
+}
+
 export async function commitFile(cwd: string, path: string, subject: string): Promise<string> {
   await git(cwd, "add", "--", ...literal([path]));
   await git(cwd, "commit", "-q", "-m", subject, "--", ...literal([path]));
@@ -262,5 +277,5 @@ export async function originRepo(cwd: string): Promise<string | undefined> {
 
 export const realGit: Git = {
   head, topLevel, isClean, dirtyPaths, currentBranch, switchTo, fetch, putOnBranch, hasRef, mergeBase, isAncestor, messagesSince, changes, added, removed,
-  checkoutFiles, removeFiles, restoreFiles, removeUntracked, isPushed, rebaseOnto, mergeIn, abortStopped, push, commitFile, originRepo,
+  checkoutFiles, removeFiles, restoreFiles, removeUntracked, isPushed, rebaseOnto, mergeIn, abortStopped, push, deleteRemoteBranch, deleteBranch, commitFile, originRepo,
 };

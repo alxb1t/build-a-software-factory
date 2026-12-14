@@ -8,7 +8,17 @@ export type Where = { branch: string; base: string; fetched?: boolean; from?: st
 
 type On = { git: Git; cwd: string; profile: Profile; issue: string };
 
-export async function startBranch(o: On, first: () => Promise<unknown> = async () => {}, run?: { branch?: string }): Promise<Where> {
+export async function startBranch(o: On, first: () => Promise<unknown> = async () => {}, run?: { branch?: string; line?: string }): Promise<Where> {
+  const now = await checkTree(o);
+  if (run?.branch !== undefined && run.branch !== now && !(await o.git.hasRef(o.cwd, `refs/heads/${run.branch}`))) {
+    throw new UsageError(`the run's branch ${run.branch} no longer exists: fx run ${o.issue} --line ${run.line} --again starts it over`);
+  }
+  await first();
+  const fetched = await settle(o, now, run);
+  return { ...(await where(o)), ...(fetched === undefined ? {} : { fetched }) };
+}
+
+export async function checkTree(o: { git: Git; cwd: string }): Promise<string> {
   const top = await o.git.topLevel(o.cwd).catch(() => {
     throw new UsageError(`not a git repository: ${o.cwd}`);
   });
@@ -17,12 +27,7 @@ export async function startBranch(o: On, first: () => Promise<unknown> = async (
   if (dirty.length > 0) throw new UsageError(`the tree is not clean: ${dirty.slice(0, 3).join(", ")}`);
   const now = await o.git.currentBranch(o.cwd);
   if (now === "") throw new UsageError(`${o.cwd} is on a detached HEAD: switch to a branch first`);
-  if (run?.branch !== undefined && run.branch !== now && !(await o.git.hasRef(o.cwd, `refs/heads/${run.branch}`))) {
-    throw new UsageError(`the run's branch ${run.branch} no longer exists`);
-  }
-  await first();
-  const fetched = await settle(o, now, run);
-  return { ...(await where(o)), ...(fetched === undefined ? {} : { fetched }) };
+  return now;
 }
 
 async function settle(o: On, now: string, run?: { branch?: string }): Promise<boolean | undefined> {

@@ -195,7 +195,8 @@ fails or times out leaves `not available: <why>` there, and the round goes on. A
 to exist. Each logs `plan.source` (`name`, `ok`, `seconds`, `chars`). The round's input lists them under `### Sources`:
 `the issue`, `the code`, then each source's name, its `about` and the file or path to read. The model runs none of
 these commands. A fact in the plan ends with where it is from: `, in <file>` for the code (several files joined by `, `
-or ` and `, each perhaps in backticks and ending `:<line>` or `:<line>-<line>`), or `, from <source>` for `the issue`
+or ` and `, a comma perhaps before the `and`, each perhaps in backticks and ending `:<line>` or `:<line>-<line>`,
+inside the backticks or after them), or `, from <source>` for `the issue`
 or a source of the profile.
 
 Both files are in the run's folder: `plan.md`, which the model writes (`src/planfile.ts`), and `answers.md`, which the
@@ -401,6 +402,12 @@ issue lives in another repository, as in a fork, the run posts no comment and sa
 ```
 node .factory/fx.ts next <issue> [--line <line>]     print the decision, change nothing (no run, no line: says so)
 node .factory/fx.ts run <issue> --line <line>        walk the line (--stub: no model; --stub-halt <station>)
+                                                     --again: start the issue over; it removes the earlier run's
+                                                     branch on origin (which closes a pull request still open from
+                                                     it), the branch here, and the run's log, lock and folder, keeping
+                                                     work.md and brief.md in it (delete them to have the issue read
+                                                     again) and its comment on the issue; refused for a run begun on a branch
+                                                     that is not <branchPrefix><issue>
 node .factory/fx.ts station <name> <issue> [--stub]  run one station by hand (refused while halted or waiting;
                                                      out of turn it is a manual run, which changes no standing);
                                                      fx-build takes --phase <id>, the next phase without it
@@ -413,10 +420,12 @@ node .factory/fx.ts resume <issue>                   clear a halt; the halted st
 node .factory/fx.ts gate <tier> [--issue <n>]        run a tier of the profile's gate (the script's checks, never a model's);
                                                      prints each step, exits 5 on a red or a not-run step
 node .factory/fx.ts check                            the factory's own tests
+node .factory/fx.ts help                             print the usage, as --help and -h do
 ```
 
 All take `--cwd <dir>` for the target checkout. The profile is the file `FX_PROFILE` names when it is set and not empty, `profile.json` beside `fx.ts` otherwise.
 Exit codes: 0 done or a station, 1 error, 2 usage, 3 halt, 4 wait, 5 a gate that is not ok.
+A usage error prints the problem and `fx help shows the usage`; `fx` with no command prints the usage.
 The real runner's binary is `FX_CLAUDE_BIN` (default `claude`); it is killed after the profile's
 `stationTimeoutMinutes` (default 30), and may use the profile's `tools.allow` and not `tools.deny`. It is started
 with `--output-format stream-json --verbose`, one JSON object a line as it works; the usage, the cost and `is_error`

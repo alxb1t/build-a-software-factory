@@ -11,7 +11,7 @@ export type Timer = { every(ms: number, tick: () => void): () => void };
 export type Screen = { write(text: string): void; timer: Timer; colour: boolean };
 
 export type Stream = Sink & {
-  first(issue: string, line: string, goingOn: boolean): void;
+  first(issue: string, line: string, goingOn: boolean, removed?: string[]): void;
   say(line: Line): void;
   activity(text: string): void;
   aside(write: () => void): void;
@@ -174,8 +174,9 @@ export function stream(o: { out: (text: string) => void; clock: () => Date; scre
       follow(e);
       for (const line of linesOf(e)) say(line);
     },
-    first(issue, line, goingOn) {
-      say(plain(`fx: issue ${issue} on line ${line}${goingOn ? ", going on" : ""}`));
+    first(issue, line, goingOn, removed) {
+      say(plain(`fx: issue ${issue} on line ${line}${removed ? ", started over" : goingOn ? ", going on" : ""}`));
+      for (const text of removed ?? []) say(plain(`  ${text}`));
     },
     say,
     aside(write) {

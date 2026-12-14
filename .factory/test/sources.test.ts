@@ -165,6 +165,16 @@ test("a plan's facts read as their text and where each is from", () => {
   ]);
 });
 
+test("a fact's files listed with a comma before the and are each read", () => {
+  const plan = readPlanFile("# Plan: T\n## Facts\n- a, in a.ts, b.ts, and c.ts\n## Decisions\n## Open\n", "plan.md");
+  assert.deepEqual(plan.cited[0].origin, { in: ["a.ts", "b.ts", "c.ts"] });
+});
+
+test("a path in backticks with its line outside them names the path", () => {
+  const plan = readPlanFile("# Plan: T\n## Facts\n- a, in `app/src/lib/sort.ts`:12\n- b, in `app/src/lib/sort.ts`:12-20\n## Decisions\n## Open\n", "plan.md");
+  assert.deepEqual(plan.cited.map((f) => f.origin), [{ in: ["app/src/lib/sort.ts"] }, { in: ["app/src/lib/sort.ts"] }]);
+});
+
 test("the facts check passes a fact in a file that exists, in several, with a line or in backticks, and from the issue or a source", async () => {
   assert.equal(await factsCheck([
     "the menu, in src/menu.ts",

@@ -171,6 +171,8 @@ the run's table of model processes and their cost. Nothing is merged.
 - A **wait** is a question to a person, the plan's or a station's: `fx answer <issue>`, then `fx run` again. A station
   that asks a third time in one run halts instead.
 - An interrupted run goes on with `fx run` again, from where the log says it stopped.
+- `fx run <issue> --line <line> --again` starts the issue over: the run's branch on `origin` and here, its log and its
+  folder are removed, but for `work.md` and `brief.md`, and the new run updates the same comment on the issue.
 
 Exit codes: 0 done, 1 error, 2 usage, 3 halt, 4 wait, 5 a gate that is not ok.
 

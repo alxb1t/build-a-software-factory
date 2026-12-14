@@ -127,14 +127,14 @@ test("usage errors exit 2 and run no step", () => {
   for (const args of bad) {
     const r = fx(...args);
     assert.equal(r.code, 2, args.join(" "));
-    assert.match(r.err, /usage:/);
+    assert.match(r.err, /^fx: .+\nfx help shows the usage\n$/);
   }
   assert.throws(() => readFileSync(join(repo, "ran")), "nothing ran");
 });
 
 test("fx usage lists the gate command", () => {
   const { fx } = setup(ok);
-  assert.match(fx("fly").err, /fx gate <tier> \[--issue <issue>\]/);
+  assert.match(fx("help").out.join("\n"), /fx gate <tier> \[--issue <issue>\]/);
 });
 
 const eventsOf = (repo: string, issue: string) =>
@@ -191,7 +191,7 @@ test("a --cwd that is not a repository with a commit, or does not exist, is a us
 
 test("the usage text has the exit codes, 5 for a gate that is not ok", () => {
   const { fx } = setup(ok);
-  assert.match(fx("fly").err, /exit codes: .*5 gate not ok/);
+  assert.match(fx("help").out.join("\n"), /exit codes: .*5 gate not ok/);
 });
 
 test("the CLI exits when its step is done, though a process in its own session still holds the pipe", () => {

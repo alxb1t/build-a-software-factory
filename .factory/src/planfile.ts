@@ -102,8 +102,10 @@ function cite(fact: string, line: number): Fact {
   if (at < 0) return { line, text: fact };
   const text = fact.slice(0, at);
   if (fact.startsWith(FROM, at)) return { line, text, origin: { from: fact.slice(at + FROM.length).trim() } };
-  const files = fact.slice(at + IN.length).split(/, | and /).map(file).filter((f) => f !== "");
+  const files = fact.slice(at + IN.length).split(/,? and |, /).map(file).filter((f) => f !== "");
   return files.length === 0 ? { line, text: fact } : { line, text, origin: { in: files } };
 }
 
-const file = (named: string) => named.trim().replace(/^`(.*)`$/, "$1").replace(/:\d+(-\d+)?$/, "");
+const LINES = /:\d+(-\d+)?$/;
+
+const file = (named: string) => named.trim().replace(LINES, "").replace(/^`(.*)`$/, "$1").replace(LINES, "");

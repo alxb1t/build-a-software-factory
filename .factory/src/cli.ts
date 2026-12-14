@@ -2,6 +2,7 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { startOver } from "./again.ts";
 import { answerPlan, answerStation, notWaiting, openQuestions, waitingOn, waitsOnPlan } from "./answering.ts";
 import { named as askedBy } from "./asked.ts";
 import { processes, totalCost } from "./body.ts";
@@ -28,7 +29,8 @@ const FACTORY_DIR = fileURLToPath(new URL("..", import.meta.url));
 
 const USAGE = `usage:
   fx next <issue> --line <line>                       print the decision, change nothing
-  fx run <issue> --line <line> [--stub | --stub-halt <station>]   walk the line, on a clean tree
+  fx run <issue> --line <line> [--again] [--stub | --stub-halt <station>]   walk the line, on a clean tree
+      --again removes the earlier run's log and its branch, here and on origin, which closes a pull request still open from it
       line feature: cuts the issue into a change and builds its phases; planned: asks a person the open points
       first, then goes on as feature; bugfix: builds the issue in one phase
   fx station <name> <issue> [--line <line>] [--phase <id>] [--stub]  run one station by hand
@@ -40,6 +42,7 @@ const USAGE = `usage:
   fx resume <issue>                                   clear a halt
   fx gate <tier> [--issue <issue>]                    run a tier of the profile's gate
   fx check                                            the factory's own tests
+  fx help, --help, -h                                 print this text
   run and station check fx-build, fx-simplify and fx-converge themselves; --stub checks nothing
   fx-release, in run and station without --stub, runs the profile's evidence commands, pushes the run's branch
   and opens or updates its pull request
@@ -57,7 +60,7 @@ const realTerminal = (): Terminal => {
   return { person: terminalPerson(), stdin: process.stdin.isTTY === true, stdout, screen };
 };
 
-const COMMANDS = ["next", "run", "station", "status", "answer", "resume", "gate", "check"];
+const COMMANDS = ["help", "next", "run", "station", "status", "answer", "resume", "gate", "check"];
 
 /** The one exit-code table: a decision's kind or a station outcome's status. */
 const EXIT = { done: 0, station: 0, halt: 3, wait: 4, ask: 4, gateNotOk: 5 } as const;
@@ -78,7 +81,7 @@ async function dispatch(argv: string[], io: Io, terminal: Terminal): Promise<num
     args = parseArgs({
       args: argv,
       allowPositionals: true,
-      options: { line: { type: "string" }, cwd: { type: "string" }, stub: { type: "boolean" }, issue: { type: "string" }, "stub-halt": { type: "string" }, phase: { type: "string" }, recommended: { type: "boolean" }, say: { type: "string" } },
+      options: { line: { type: "string" }, cwd: { type: "string" }, stub: { type: "boolean" }, issue: { type: "string" }, "stub-halt": { type: "string" }, phase: { type: "string" }, recommended: { type: "boolean" }, say: { type: "string" }, again: { type: "boolean" }, help: { type: "boolean", short: "h" } },
     });
   } catch (error) {
     return usage(io, (error as Error).message);
@@ -87,26 +90,35 @@ async function dispatch(argv: string[], io: Io, terminal: Terminal): Promise<num
   const cwd = args.values.cwd ?? process.cwd();
   const clock = () => new Date();
 
+  if (args.values.help || command === "help") {
+    io.out(USAGE);
+    return 0;
+  }
   // The command and its arguments are checked before anything is read, the profile included.
-  if (!command) return usage(io, "no command");
+  if (!command) {
+    io.err(`fx: no command\n${USAGE}`);
+    return 2;
+  }
   if (!COMMANDS.includes(command)) return usage(io, `unknown command: ${command}`);
   // `gate` takes its tier as the argument and its issue, if any, as --issue.
   const issue = command === "gate" ? args.values.issue : command === "station" ? rest[1] : rest[0];
   if (command !== "check" && command !== "gate" && !issue) return usage(io, `${command} needs an issue`);
   if (command !== "gate" && args.values.issue !== undefined) return usage(io, "--issue is for gate only");
   if (command === "gate" && rest.length !== 1) return usage(io, "gate needs one tier");
+  if (args.values.again !== undefined && command !== "run") return usage(io, "--again is for run only");
   if (args.values.recommended !== undefined && command !== "answer") return usage(io, "--recommended is for answer only");
   if (args.values.say !== undefined && command !== "answer") return usage(io, "--say is for answer only");
   if (args.values.say !== undefined && args.values.recommended) return usage(io, "--say and --recommended are two answers: give one");
   if (args.values.say !== undefined && !args.values.say.trim()) return usage(io, "--say needs a text");
   if (args.values.phase !== undefined && !(command === "station" && rest[0] === PHASED)) return usage(io, `--phase is for station ${PHASED} only`);
   if (issue) checkIssue(issue);
+  const again = args.values.again === true;
   const events = issue ? readEvents(logPath(cwd, issue)) : [];
   // The line is given, or read from the run's log; a given one must be a line, and the log's.
   const startedOn = events.find((e) => e.event === "run.started")?.line;
   if (args.values.line !== undefined) {
     checkLine(args.values.line);
-    if (issue) checkLogLine(issue, args.values.line, startedOn);
+    if (issue && !again) checkLogLine(issue, args.values.line, startedOn);
   }
   const line = args.values.line ?? startedOn;
   const name = rest[0];
@@ -131,7 +143,8 @@ async function dispatch(argv: string[], io: Io, terminal: Terminal): Promise<num
     return EXIT[standing.kind];
   }
   const printer = command === "run" || command === "station" ? stream({ out: io.out, clock, screen: terminal.screen }) : undefined;
-  printer?.first(issue!, line!, startedOn !== undefined);
+  const removed = again ? await withLock({ issue: issue!, cwd }, () => startOver({ git: realGit, cwd, profile, issue: issue! })) : undefined;
+  printer?.first(issue!, line!, startedOn !== undefined, removed);
   const stub = args.values.stub || args.values["stub-halt"] !== undefined;
   const runner = stub ? stubRunner({ haltAt: args.values["stub-halt"] }) : claudeRunner(process.env, profile.stationTimeoutMinutes * 60);
 
@@ -259,6 +272,6 @@ function withWhy(status: unknown, why: unknown): string {
 }
 
 function usage(io: Io, problem: string): number {
-  io.err(`fx: ${problem}\n${USAGE}`);
+  io.err(`fx: ${problem.replaceAll("\n", " ")}\nfx help shows the usage`);
   return 2;
 }

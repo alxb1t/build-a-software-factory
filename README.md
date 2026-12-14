@@ -110,10 +110,11 @@ Run an issue, from the repository's root, on a clean tree:
 node .factory/fx.ts run 7 --line bugfix      # a bug: issues 1 to 12
 node .factory/fx.ts run 20 --line feature    # a feature: issues 13 to 20
 node .factory/fx.ts run 13 --line planned    # a feature, after it asks you its open questions
+node .factory/fx.ts run 7 --line bugfix --again   # start issue 7 over: its branch and pull request go
 node .factory/fx.ts status 7                 # where a run stands
 ```
 
-A run works on its own branch, `fx/<issue>`, cut from `main`. It stops by itself when a person is needed, and says what it needs; `node .factory/fx.ts resume 7`, then `run 7` again, goes on from there. On the line `planned` it first reads the issue and the code and asks you what is undecided, each question with a recommended answer that Enter takes. It ends on an open pull request and merges nothing. How it works, station by station, is in [`.factory/README.md`](.factory/README.md).
+A run works on its own branch, `fx/<issue>`, cut from `main`. It stops by itself when a person is needed, and says what it needs; `node .factory/fx.ts resume 7`, then `run 7` again, goes on from there. To throw a run away and begin the issue anew, add `--again`: it deletes the run's branch, here and on GitHub, which closes its pull request. On the line `planned` it first reads the issue and the code and asks you what is undecided, each question with a recommended answer that Enter takes. It ends on an open pull request and merges nothing. How it works, station by station, is in [`.factory/README.md`](.factory/README.md).
 
 In a fork it works the same: fork this repository, clone your fork and run an issue. The issue is read from this repository, the branch is pushed to your fork, and the pull request opens in your fork, against its `main`.
 

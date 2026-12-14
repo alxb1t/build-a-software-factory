@@ -21,7 +21,7 @@ export async function begin(o: RunOptions & { phase?: string }, log: Log): Promi
     const work = await prepareWork({ ...o, resumed: started !== undefined, dir: o.profile.spec.dir, repo: (await reposOf(o)).issues });
     if (o.phase !== undefined && !work?.phases.some((p) => p.id === o.phase)) throw new UsageError(`no phase ${o.phase} in the work order ${workPath(o.cwd, o.issue)}`);
   };
-  const at = await startBranch(o, first, started && { branch });
+  const at = await startBranch(o, first, started && { branch, line: o.line });
   const from = started?.from;
   return { ...at, from: typeof from === "string" && from !== "" ? from : at.base };
 }
