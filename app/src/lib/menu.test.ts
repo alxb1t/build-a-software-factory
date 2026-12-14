@@ -13,6 +13,10 @@ describe("menuPage", () => {
     expect(menuPage({ sort: "rating" }).dishes[0].name).toBe("Bougatsa with cream");
   });
 
+  it("sorts by most reviewed, Koulouri and then Gyros pita first", () => {
+    expect(menuPage({ sort: "reviews" }).dishes.slice(0, 2).map((d) => d.name)).toEqual(["Koulouri", "Gyros pita"]);
+  });
+
   it("falls back to the recommended order for an unknown sort", () => {
     expect(menuPage({ sort: "cheapest" }).dishes[0].rank).toBe(1);
   });

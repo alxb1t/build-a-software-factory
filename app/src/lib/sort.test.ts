@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DISHES } from "./dishes";
-import { sortDishes } from "./sort";
+import { SORT_OPTIONS, sortDishes } from "./sort";
 
 const prices = (sort: "price-asc" | "price-desc") =>
   sortDishes(DISHES, sort).map((d) => (d.priceOnRequest ? null : d.priceCents));
@@ -34,6 +34,11 @@ describe("sortDishes", () => {
       expect(sorted[i - 1].reviews).toBeGreaterThanOrEqual(sorted[i].reviews);
     }
     expect(sorted.slice(0, 2).map((d) => d.name)).toEqual(["Koulouri", "Gyros pita"]);
+  });
+
+  it("offers Most reviewed as the last sort option, after Rating", () => {
+    expect(SORT_OPTIONS.at(-1)).toEqual({ value: "reviews", label: "Most reviewed" });
+    expect(SORT_OPTIONS.at(-2)?.value).toBe("rating");
   });
 
   it("puts the higher rating first on a tie in reviews", () => {
