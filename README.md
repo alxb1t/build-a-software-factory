@@ -37,10 +37,63 @@ npm test
 
 A small software factory lives in [`.factory/`](.factory/): a script decides what happens next, and a model is called only to do one station. It takes an issue of this repository to an open pull request.
 
+A line is a sequence of stations. The script walks an issue down the line; a model does one station at a time, and the script checks each result itself before it goes on.
+
+**bugfix**, for an issue that reports a fault:
+
 ```
-bugfix    fx-build ─▶ fx-simplify ─▶ fx-converge ─▶ fx-release
-feature   fx-cut ─▶ fx-build ─▶ fx-simplify ─▶ fx-converge ─▶ fx-release
-planned   fx-plan ─▶ the stations of feature
+  issue                       node .factory/fx.ts run 1 --line bugfix
+    │
+    ▼
+  ┌─────────────┐  a model     writes a failing test, then the fix: one commit
+  │ fx-build    │  the script  checks it: the test is red without the fix and
+  └──────┬──────┘              green with it, the gate passes, no other change
+         ▼
+  ┌─────────────┐  a model     makes the change smaller, or leaves it as it is
+  │ fx-simplify │  the script  drops that work if any check fails
+  └──────┬──────┘
+         ▼
+  ┌─────────────┐  a model     reviews and changes nothing; another one fixes
+  │ fx-converge │  the script  holds each fix to the build's checks, two rounds
+  └──────┬──────┘
+         ▼
+  ┌─────────────┐  the script  brings main in, runs the whole gate, measures the
+  │ fx-release  │              change, takes the screenshots, pushes the branch
+  └──────┬──────┘
+         ▼
+  pull request                 nothing is merged: that is yours
+```
+
+**feature**, for an issue that asks for something new. One station more, at the start, and the build runs once for each phase:
+
+```
+  issue                       node .factory/fx.ts run 20 --line feature
+    │
+    ▼
+  ┌─────────────┐  a model     turns the issue into an OpenSpec change: the
+  │ fx-cut      │              behaviour, its scenarios, the phases to build
+  └──────┬──────┘  the script  checks the change; its phases are the plan
+         ▼
+  ┌─────────────┐  a model     builds one phase: a failing test, then the code
+  │ fx-build    │◀─┐
+  └──────┬──────┘  │ the script  checks the phase, ticks it, starts the next one
+         ├─────────┘
+         ▼
+  fx-simplify ─▶ fx-converge ─▶ fx-release ─▶ pull request      as in bugfix
+```
+
+**planned**, a feature that asks you first:
+
+```
+  issue                       node .factory/fx.ts run 13 --line planned
+    │
+    ▼
+  ┌─────────────┐  a model     reads the issue and the code and writes down the
+  │ fx-plan     │◀─┐           facts, what is decided, and what is still open
+  └──────┬──────┘  │ the script  asks you each open question in the terminal;
+         ├─────────┘             Enter takes the recommended answer; then again,
+         ▼                       until nothing is open
+  fx-cut ─▶ fx-build ─▶ fx-simplify ─▶ fx-converge ─▶ fx-release ─▶ pull request
 ```
 
 You need Node 22.18 or later, `git`, the GitHub CLI `gh` signed in, and Claude Code (`claude`) signed in. Then, once:
