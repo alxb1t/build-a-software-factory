@@ -11,6 +11,11 @@ describe("sortDishes", () => {
     expect(priced).toEqual([...priced].sort((a, b) => b - a));
   });
 
+  it("sorts by price low to high by amount, not by its digits", () => {
+    const priced = prices("price-asc").filter((p) => p !== null);
+    expect(priced).toEqual([...priced].sort((a, b) => a - b));
+  });
+
   it("puts a dish with its price on request last, both ways", () => {
     expect(prices("price-asc").at(-1)).toBeNull();
     expect(prices("price-desc").at(-1)).toBeNull();
