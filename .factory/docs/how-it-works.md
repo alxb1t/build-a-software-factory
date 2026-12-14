@@ -172,7 +172,9 @@ the run's table of model processes and their cost. Nothing is merged.
   that asks a third time in one run halts instead.
 - An interrupted run goes on with `fx run` again, from where the log says it stopped.
 - `fx run <issue> --line <line> --again` starts the issue over: the run's branch on `origin` and here, its log and its
-  folder are removed, but for `work.md` and `brief.md`, and the new run updates the same comment on the issue.
+  folder are removed, and the new run updates the same comment on the issue. A work order and brief the script wrote from
+  the issue go too and the issue is read anew, as long as both are still as written (`work.from-issue` beside them holds
+  their hash); `work.md` and `brief.md` written or changed by hand stay.
 
 Exit codes: 0 done, 1 error, 2 usage, 3 halt, 4 wait, 5 a gate that is not ok.
 

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
-import { added, changes, removed, currentBranch, fetch, githubRepo, hasRef, head, isAncestor, isClean, mergeBase, mergeIn, messagesSince, originRepo, push, rebaseOnto, isPushed, switchTo, topLevel } from "../src/ports/git.ts";
+import { added, changes, removed, currentBranch, fetch, gitEnv, githubRepo, hasRef, head, isAncestor, isClean, mergeBase, mergeIn, messagesSince, originRepo, push, rebaseOnto, isPushed, switchTo, topLevel } from "../src/ports/git.ts";
 import { scratch } from "./scratch.ts";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -444,4 +444,14 @@ test("a push stopped at its time limit leaves no transport process behind", asyn
   const hanging = hangingTransport(t);
   await assert.rejects(push(hanging.dir, "main", 1000), { message: "git push was stopped after 1 seconds" });
   assert.equal(await gone(hanging.pid()), true);
+});
+
+test("every git call gets LC_ALL=C, whatever the person's locale, so git's messages are in one language", (t) => {
+  const was = process.env.LC_ALL;
+  t.after(() => {
+    if (was === undefined) delete process.env.LC_ALL;
+    else process.env.LC_ALL = was;
+  });
+  process.env.LC_ALL = "de_DE.UTF-8";
+  assert.equal(gitEnv().LC_ALL, "C");
 });

@@ -5,7 +5,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { main } from "../src/cli.ts";
-import { fakeGhOnPath } from "./fake-gh.ts";
+import { fakeGhOnPath, recordingGh } from "./fake-gh.ts";
 import { scratch } from "./scratch.ts";
 
 fakeGhOnPath();
@@ -192,3 +192,52 @@ test("--again takes a run folder with a work order and no log as no earlier run,
   assert.equal(r.out[0], "fx: issue 1 on line bugfix");
   assert.equal(s.remoteHas("fx/1"), true);
 });
+
+test("--again on a numbered issue removes the run folder, work.md and brief.md too, so the issue is read anew", async (t) => {
+  const s = setup();
+  const path = process.env.PATH;
+  recordingGh(t, { stdout: JSON.stringify({ title: "Old", body: "From the old text." }) });
+  await earlierRun(s);
+  process.env.PATH = path;
+  const folder = join(s.cwd, ".tmp", "factory", "runs", "1");
+  assert.match(readFileSync(join(folder, "work.md"), "utf8"), /From the old text|^# Old$/m);
+  s.git("switch", "-q", "dev");
+  const r = await s.fx("run", "1", "--line", "bugfix", "--again", "--stub");
+  assert.equal(r.code, 0, r.err.join("\n"));
+  assert.match(readFileSync(join(folder, "work.md"), "utf8"), /^# Issue 1$/m);
+  assert.doesNotMatch(readFileSync(join(folder, "work.md"), "utf8"), /From the old text/);
+  assert.equal(readFileSync(join(folder, "brief.md"), "utf8").trim(), "The body of issue 1.");
+  assert.equal(existsSync(join(folder, "old.txt")), false);
+});
+
+test("--again on a numbered issue keeps a work.md and brief.md written by hand, which the script did not write from the issue", async () => {
+  const s = setup();
+  const folder = join(s.cwd, ".tmp", "factory", "runs", "1");
+  const work = "# Mine\n\n## Phase 1: Do it\n\nBy hand.\n\n## Phase 2: And this\n\nAlso by hand.\n";
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "work.md"), work);
+  writeFileSync(join(folder, "brief.md"), "my brief\n");
+  await earlierRun(s);
+  s.git("switch", "-q", "dev");
+  const r = await s.fx("run", "1", "--line", "bugfix", "--again", "--stub");
+  assert.equal(r.code, 0, r.err.join("\n"));
+  assert.equal(readFileSync(join(folder, "work.md"), "utf8"), work);
+  assert.equal(readFileSync(join(folder, "brief.md"), "utf8"), "my brief\n");
+  assert.equal(existsSync(join(folder, "old.txt")), false);
+});
+
+for (const [edited, other] of [["work.md", "brief.md"], ["brief.md", "work.md"]]) {
+  test(`--again on a numbered issue keeps both files when a person rewrote ${edited} over the one the script wrote, ${other} untouched`, async () => {
+    const s = setup();
+    await earlierRun(s);
+    const folder = join(s.cwd, ".tmp", "factory", "runs", "1");
+    const untouched = readFileSync(join(folder, other), "utf8");
+    const mine = "# Mine\n\n## Phase 1: Do it\n\nBy hand.\n\n## Phase 2: More\n\nAlso by hand.\n";
+    writeFileSync(join(folder, edited), mine);
+    s.git("switch", "-q", "dev");
+    const r = await s.fx("run", "1", "--line", "bugfix", "--again", "--stub");
+    assert.equal(r.code, 0, r.err.join("\n"));
+    assert.equal(readFileSync(join(folder, edited), "utf8"), mine);
+    assert.equal(readFileSync(join(folder, other), "utf8"), untouched);
+  });
+}

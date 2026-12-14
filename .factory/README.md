@@ -405,9 +405,10 @@ node .factory/fx.ts run <issue> --line <line>        walk the line (--stub: no m
                                                      --again: start the issue over; it removes the earlier run's
                                                      branch on origin (which closes a pull request still open from
                                                      it), the branch here, and the run's log, lock and folder, keeping
-                                                     work.md and brief.md in it (delete them to have the issue read
-                                                     again) and its comment on the issue; refused for a run begun on a branch
-                                                     that is not <branchPrefix><issue>
+                                                     its comment on the issue; a work order and brief still as the script
+                                                     wrote them from the issue go too and the issue is read anew, work.md
+                                                     and brief.md written or changed by hand stay; refused for a run begun
+                                                     on a branch that is not <branchPrefix><issue>
 node .factory/fx.ts station <name> <issue> [--stub]  run one station by hand (refused while halted or waiting;
                                                      out of turn it is a manual run, which changes no standing);
                                                      fx-build takes --phase <id>, the next phase without it

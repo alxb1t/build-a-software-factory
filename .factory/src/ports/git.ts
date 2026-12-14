@@ -43,7 +43,7 @@ const STATUS: Record<string, Change["status"]> = { A: "added", M: "modified", D:
 const FETCH_LIMIT_MS = 30_000;
 const PUSH_LIMIT_MS = 120_000;
 
-const gitEnv = () => ({ ...process.env, GIT_EDITOR: "true", GIT_TERMINAL_PROMPT: "0" });
+export const gitEnv = () => ({ ...process.env, GIT_EDITOR: "true", GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" });
 
 const failure = (args: string[], cwd: string, why: string, code: unknown) => Object.assign(new Error(`git ${args[0]} failed in ${cwd}: ${why}`), { code });
 

@@ -5,7 +5,7 @@ import { briefPath } from "./brief.ts";
 import { UsageError } from "./check.ts";
 import { COMMENT_POSTED } from "./comment.ts";
 import { fileSink, logPath, readEvents } from "./log.ts";
-import { workPath } from "./order.ts";
+import { stillAsWrittenFromIssue, workPath } from "./order.ts";
 import type { Git } from "./ports/git.ts";
 import type { Profile } from "./profile.ts";
 
@@ -35,7 +35,7 @@ export async function startOver(o: { git: Git; cwd: string; profile: Profile; is
   const comment = events.findLast((e) => e.event === COMMENT_POSTED);
   rmSync(path, { force: true });
   const work = workPath(o.cwd, o.issue);
-  const kept = [work, briefPath(work)].map((file) => basename(file));
+  const kept = stillAsWrittenFromIssue(work) ? [] : [work, briefPath(work)].map((file) => basename(file));
   for (const name of existsSync(folder) ? readdirSync(folder) : []) {
     if (!kept.includes(name)) rmSync(join(folder, name), { recursive: true, force: true });
   }
