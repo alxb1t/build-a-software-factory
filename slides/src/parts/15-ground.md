@@ -85,6 +85,7 @@ different one from the builder's; the fix is narrow, so a lighter model does it.
 <table class="sandbox">
 <tr><th></th><th>secure</th><th>fast</th><th>easy to set up</th><th></th></tr>
 <tr><td>no sandbox</td><td><span class="no">✗</span></td><td><span class="ok">✓</span></td><td><span class="ok">✓</span></td><td>the simplest</td></tr>
+<tr><td>a tool allowlist</td><td><span class="mid">~</span></td><td><span class="ok">✓</span></td><td><span class="ok">✓</span></td><td>limits the commands, not what they touch</td></tr>
 <tr><td>the cloud</td><td><span class="ok">✓</span></td><td><span class="ok">✓</span></td><td><span class="ok">✓</span></td><td>not your machine, nothing to protect</td></tr>
 <tr><td>Docker</td><td><span class="ok">✓</span></td><td><span class="no">✗</span></td><td><span class="mid">~</span></td><td>high security, but slower</td></tr>
 <tr><td>the OS sandbox</td><td><span class="ok">✓</span></td><td><span class="ok">✓</span></td><td><span class="no">✗</span></td><td>secure and fast, hard to configure</td></tr>
@@ -93,8 +94,9 @@ different one from the builder's; the fix is narrow, so a lighter model does it.
 <p class="os-sandbox">macOS <code>sandbox-exec</code> · Linux <code>bubblewrap</code>: writes only in the repository, the network on an allowlist, no push, secrets unreadable</p>
 
 Note:
-An unattended agent runs commands nobody reads first. Four ways to hold it: none, the cloud, Docker, the OS's
-own sandbox. The OS sandbox is what the factory uses on a laptop: Seatbelt on macOS, bubblewrap on Linux. Each run
+An unattended agent runs commands nobody reads first. Five ways to hold it: none, a tool allowlist, the cloud,
+Docker, the OS's own sandbox. The demo's factory uses the tool allowlist: the agent gets the tools it needs, and no
+push and no gh. The OS sandbox is the next step on a laptop: Seatbelt on macOS, bubblewrap on Linux. There, each run
 first proves a write outside the repository is refused, and a worker whose sandbox cannot start does not run.
 
 ---

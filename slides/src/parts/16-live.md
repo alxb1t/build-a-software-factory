@@ -13,18 +13,17 @@
 <div class="line"><code>plan + spec</code><code>build</code><code>review/fix</code><code>verify</code><code>pull request</code></div>
 </div>
 <div class="arrow fragment" data-fragment-index="2">→</div>
-<div class="step fragment" data-fragment-index="2"><h5>closed</h5>
-<div class="issue"><span class="state merged">Merged</span><b>Sort prices as numbers</b><span class="num">#42</span></div>
-<div class="issue"><span class="state closed">Closed</span><b>Sort by "Price low to high" puts the Greek salad first</b><span class="num">#1</span></div>
+<div class="step fragment" data-fragment-index="2"><h5>its pull request</h5>
+<div class="issue"><span class="state open">Open</span><b>Fix: Sort by "Price low to high" puts the Greek salad first</b><span class="num">refs #1</span></div>
 </div>
 </div>
 
-<p class="demo-caption">An app, its factory, its issue: the factory closes the issue.</p>
+<p class="demo-caption">An app, its factory, its issue: the factory opens a PR.</p>
 
 Note:
 Minute ~30: the theory is done. What happens now: we have an app, the app has its factory in the repository,
-and the app has an issue on GitHub. I close the issue with the factory, on stage. It works while the room asks
-questions and runs the factory on their own laptops. Press: the factory; press: the issue closed.
+and the app has an issue on GitHub. I run the factory on the issue, on stage, and it opens a pull request. It works while the room asks
+questions and runs the factory on their own laptops. Press: the factory; press: the pull request, open.
 
 ---
 
