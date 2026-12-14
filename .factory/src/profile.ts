@@ -7,6 +7,10 @@ export type Merge = "none" | "person" | "auto";
 
 export type Evidence = { title: string; command: string };
 
+export type PlanSource = { name: string; about: string } & ({ command: string } | { path: string });
+
+export const OWN_SOURCES = ["the issue", "the code"];
+
 export type Profile = {
   name: string;
   defaultBranch: string;
@@ -26,7 +30,7 @@ export type Profile = {
   test?: { files: string; command: string };
   rules: string[];
   converge: { rounds: number };
-  plan: { rounds: number };
+  plan: { rounds: number; sources?: PlanSource[] };
   pr: { link: "Refs" | "Fixes" };
   comment?: boolean;
   issues?: string;
@@ -87,7 +91,7 @@ export function parseProfile(raw: unknown): Profile {
   if (!Number.isInteger(rounds) || (rounds as number) < 1 || (rounds as number) > 3) fail("converge.rounds must be a whole number from 1 to 3");
 
   const plan = object(p.plan === undefined ? {} : p.plan, "plan");
-  for (const key of Object.keys(plan)) if (key !== "rounds") fail(`unknown key: plan.${key}`);
+  for (const key of Object.keys(plan)) if (key !== "rounds" && key !== "sources") fail(`unknown key: plan.${key}`);
   const planRounds = plan.rounds === undefined ? 3 : plan.rounds;
   if (!Number.isInteger(planRounds) || (planRounds as number) < 1 || (planRounds as number) > 5) fail("plan.rounds must be a whole number from 1 to 5");
 
@@ -121,7 +125,7 @@ export function parseProfile(raw: unknown): Profile {
     attempts: attempts as number,
     rules: p.rules === undefined ? [] : strings(p.rules, "rules"),
     converge: { rounds: rounds as number },
-    plan: { rounds: planRounds as number },
+    plan: { rounds: planRounds as number, ...(plan.sources === undefined ? {} : { sources: sourcesKey(plan.sources) }) },
     pr: { link },
     ...(p.comment === undefined ? {} : { comment: p.comment as boolean }),
     ...(p.issues === undefined ? {} : { issues: p.issues as string }),
@@ -187,6 +191,27 @@ function evidenceKey(value: unknown): Evidence[] {
     if (titles.has(title)) fail(`${at}: title must be unique: ${title}`);
     titles.add(title);
     return { title, command: line(e.command, `${at}: command`) };
+  });
+}
+
+function sourcesKey(value: unknown): PlanSource[] {
+  if (!Array.isArray(value)) fail("plan.sources must be a list");
+  const seen = new Set<string>();
+  return (value as unknown[]).map((entry, i) => {
+    const at = `plan.sources entry ${i + 1}`;
+    const s = object(entry, at);
+    for (const key of Object.keys(s)) if (!["name", "about", "command", "path"].includes(key)) fail(`${at}: unknown key: ${key}`);
+    if ((s.command === undefined) === (s.path === undefined)) fail(`${at}: give exactly one of command and path`);
+    const name = line(s.name, `${at}: name`);
+    if (OWN_SOURCES.includes(name)) fail(`${at}: name must not be the issue or the code`);
+    if (!/^[A-Za-z0-9][A-Za-z0-9 ._-]*$/.test(name)) fail(`${at}: name must be a few plain words: ${name}`);
+    if (seen.has(name)) fail(`${at}: name must be unique: ${name}`);
+    seen.add(name);
+    const about = line(s.about, `${at}: about`);
+    if (s.command !== undefined) return { name, about, command: line(s.command, `${at}: command`) };
+    const path = line(s.path, `${at}: path`);
+    if (isAbsolute(path) || path.split("/").includes("..")) fail(`${at}: path must be a path inside the repository, with no "..": ${path}`);
+    return { name, about, path };
   });
 }
 

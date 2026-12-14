@@ -9,6 +9,7 @@ import type { Where } from "./branch.ts";
 import { checkIssue, checkStation } from "./check.ts";
 import { converge } from "./converge.ts";
 import { CUT, cutChecks, cutInput } from "./cut.ts";
+import { answersTo, askedPath, readAsked } from "./asked.ts";
 import { buildInput } from "./input.ts";
 import { keepOrDrop, SIMPLIFY } from "./simplify.ts";
 import { logPath, type Log } from "./log.ts";
@@ -19,6 +20,7 @@ import { PLAN, planChecks, planInput, planRound, settle } from "./planning.ts";
 import { readOutcome } from "./outcome.ts";
 import { release, RELEASE } from "./release.ts";
 import { restore } from "./restore.ts";
+import { fetchSources, type Listed } from "./sources.ts";
 import { CONVERGE } from "./review.ts";
 import { phaseGate } from "./step.ts";
 import { finishTick, tickPhase } from "./tick.ts";
@@ -50,6 +52,7 @@ export async function runStation(o: RunOptions, log: Log, call: Call): Promise<O
   const checks = !o.checks ? [] : name === CUT ? cutChecks(o.profile) : name === PLAN ? planChecks : checksFor(name, o.profile, phase, acceptedChange(o.cwd, o.issue) !== undefined);
   const first = name === PLAN ? undefined : startedFrom(logPath(o.cwd, o.issue), name, call.phase);
   const before = checks.length > 0 ? first ?? await o.git.head(o.cwd) : "";
+  const sources = name === PLAN ? await fetchSources(o, log) : [];
   let rejected: string | undefined;
   let spent = false;
 
@@ -57,7 +60,7 @@ export async function runStation(o: RunOptions, log: Log, call: Call): Promise<O
     const model = attempt > 1 && o.profile.models.escalate ? o.profile.models.escalate : call.model;
     log("station.started", { station: name, ...mark, attempt, model, ...(before ? { before } : {}) });
     const round = name === PLAN ? planRound(o) : 0;
-    let { outcome, result } = await once(o, call, { model, work, phase }, checks.map((c) => c.rule), rejected);
+    let { outcome, result } = await once(o, call, { model, work, phase, sources }, checks.map((c) => c.rule), rejected);
 
     const check = async () => {
       const gate = phaseGate(o);
@@ -92,7 +95,7 @@ export async function runStation(o: RunOptions, log: Log, call: Call): Promise<O
   }
 }
 
-async function once(o: RunOptions, call: Call, given: { model: string | undefined; work: Work | undefined; phase: Phase | undefined }, rules: string[], rejected?: string): Promise<{ outcome: Outcome; result: StationResult }> {
+async function once(o: RunOptions, call: Call, given: { model: string | undefined; work: Work | undefined; phase: Phase | undefined; sources: Listed[] }, rules: string[], rejected?: string): Promise<{ outcome: Outcome; result: StationResult }> {
   const { name } = call;
   const outcomePath = join(o.cwd, ".tmp", "factory", "runs", checkIssue(o.issue), `${checkStation(name)}.outcome.json`);
   mkdirSync(dirname(outcomePath), { recursive: true });
@@ -104,7 +107,8 @@ async function once(o: RunOptions, call: Call, given: { model: string | undefine
   try {
     const prompt = buildInput({
       prose: existsSync(prosePath) ? readFileSync(prosePath, "utf8") : "", issue: o.issue, line: o.line, station: name,
-      phase: given.phase, work: given.work, ...call.at, ...(name === CUT ? { cut: cutInput(o) } : {}), ...(name === PLAN ? { plan: planInput(o) } : {}), gate: o.profile.gate.phase, rules, repoRules: o.profile.rules, rejected, outcomePath,
+      phase: given.phase, work: given.work, ...call.at, ...(name === CUT ? { cut: cutInput(o) } : {}), ...(name === PLAN ? { plan: planInput(o, given.sources) } : {}),
+      answered: answersTo(readAsked(askedPath(o.cwd, o.issue)), name, call.phase), gate: o.profile.gate.phase, rules, repoRules: o.profile.rules, rejected, outcomePath,
     });
     result = await o.runner({ station: name, prompt, model: given.model, cwd: o.cwd, outcomePath, tools: o.profile.tools, onActivity: o.activity });
     let outcome = readOutcome(outcomePath, name);

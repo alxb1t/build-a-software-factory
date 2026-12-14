@@ -7,7 +7,7 @@ import { answersPath, planPath, readPlan } from "./planning.ts";
 export type DecidedBy = "the issue" | "a person" | "recommended";
 export type Settled = { facts: string[]; decisions: (Decision & { by: DecidedBy })[]; rounds: number };
 
-function decidedBy(d: Decision, answers: Answer[]): DecidedBy {
+export function decidedBy(d: Decision, answers: Answer[]): DecidedBy {
   const answer = answers.find((a) => a.n === d.n);
   if (answer) return answer.by === "person" ? "a person" : "recommended";
   return d.source === "from the issue" ? "the issue" : d.source === "answered" ? "a person" : "recommended";

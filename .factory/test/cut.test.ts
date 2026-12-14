@@ -19,7 +19,7 @@ import { noPullRequests, withOrigin } from "./fake-gh.ts";
 import { scratch } from "./scratch.ts";
 
 const DIR = "openspec/changes";
-const PLAN = "# Plan: Filter the menu\n\n## Facts\n\n- the menu is one list, in src/menu.ts\n\n## Decisions\n\n- D1 Chips or a select: chips (from the issue)\n- D2 Empty category: every dish (recommended)\n\n## Open\n";
+const PLAN = "# Plan: Filter the menu\n\n## Facts\n\n- the menu is one list, from the issue\n\n## Decisions\n\n- D1 Chips or a select: chips (from the issue)\n- D2 Empty category: every dish (recommended)\n\n## Open\n";
 const ID = "menu-filter";
 const tasks = "## 1. The filter's logic\n- [ ] 1.1 A failing test\n- [ ] 1.2 The filter\n\n## 2. The chips\nproof: none\n- [ ] 2.1 The chips\n";
 
@@ -234,7 +234,7 @@ test("on a planned run the cut is given the settled plan's facts and decisions, 
     "",
     "Facts:",
     "",
-    "- the menu is one list, in src/menu.ts",
+    "- the menu is one list, from the issue",
     "",
     "Decisions:",
     "",

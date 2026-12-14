@@ -2,7 +2,8 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { answerPlan, notWaiting, openQuestions, waitsOnPlan } from "./answering.ts";
+import { answerPlan, answerStation, notWaiting, openQuestions, waitingOn, waitsOnPlan } from "./answering.ts";
+import { named as askedBy } from "./asked.ts";
 import { processes, totalCost } from "./body.ts";
 import { checkIssue, checkLine, checkLogLine, UsageError } from "./check.ts";
 import { commentSink } from "./comment.ts";
@@ -12,6 +13,7 @@ import { runGate, type GateResult } from "./gate.ts";
 import { fileSink, logPath, openLog, readEvents, type Event } from "./log.ts";
 import { LINES } from "./lines.ts";
 import { next, PHASED, type Decision } from "./next.ts";
+import { PLAN } from "./planning.ts";
 import { claudeRunner, stubRunner } from "./ports/claude.ts";
 import { exec } from "./ports/exec.ts";
 import { realGitHub } from "./ports/github.ts";
@@ -31,8 +33,10 @@ const USAGE = `usage:
       first, then goes on as feature; bugfix: builds the issue in one phase
   fx station <name> <issue> [--line <line>] [--phase <id>] [--stub]  run one station by hand
   fx status <issue>                                   where the run stands
-  fx answer <issue> [--recommended]                   answer the plan's open questions, Enter takes the recommended
-      answer; --recommended, or an input that is not a terminal, takes every recommended answer and asks nobody
+  fx answer <issue> [--recommended] [--say <text>]    answer the question the run waits on: the plan's open questions,
+      Enter takes the recommended answer, or a station's one question, Enter goes on with the answer it proposed;
+      --recommended, or an input that is not a terminal, takes those and asks nobody; --say <text> answers a
+      station's question with the text
   fx resume <issue>                                   clear a halt
   fx gate <tier> [--issue <issue>]                    run a tier of the profile's gate
   fx check                                            the factory's own tests
@@ -74,7 +78,7 @@ async function dispatch(argv: string[], io: Io, terminal: Terminal): Promise<num
     args = parseArgs({
       args: argv,
       allowPositionals: true,
-      options: { line: { type: "string" }, cwd: { type: "string" }, stub: { type: "boolean" }, issue: { type: "string" }, "stub-halt": { type: "string" }, phase: { type: "string" }, recommended: { type: "boolean" } },
+      options: { line: { type: "string" }, cwd: { type: "string" }, stub: { type: "boolean" }, issue: { type: "string" }, "stub-halt": { type: "string" }, phase: { type: "string" }, recommended: { type: "boolean" }, say: { type: "string" } },
     });
   } catch (error) {
     return usage(io, (error as Error).message);
@@ -92,6 +96,9 @@ async function dispatch(argv: string[], io: Io, terminal: Terminal): Promise<num
   if (command !== "gate" && args.values.issue !== undefined) return usage(io, "--issue is for gate only");
   if (command === "gate" && rest.length !== 1) return usage(io, "gate needs one tier");
   if (args.values.recommended !== undefined && command !== "answer") return usage(io, "--recommended is for answer only");
+  if (args.values.say !== undefined && command !== "answer") return usage(io, "--say is for answer only");
+  if (args.values.say !== undefined && args.values.recommended) return usage(io, "--say and --recommended are two answers: give one");
+  if (args.values.say !== undefined && !args.values.say.trim()) return usage(io, "--say needs a text");
   if (args.values.phase !== undefined && !(command === "station" && rest[0] === PHASED)) return usage(io, `--phase is for station ${PHASED} only`);
   if (issue) checkIssue(issue);
   const events = issue ? readEvents(logPath(cwd, issue)) : [];
@@ -140,7 +147,8 @@ async function dispatch(argv: string[], io: Io, terminal: Terminal): Promise<num
     case "run": {
       const person = terminal.stdin && terminal.stdout ? printer!.quiet(terminal.person) : undefined;
       const decision = await watched(printer!, terminal.screen, () => run({ issue, line, profile, runner, sinks: [printer!, ...sinks], activity: printer!.activity, clock, cwd, github: realGitHub, git: realGit, exec, checks: !stub, person })).finally(() => comment?.flush());
-      printer!.end(decision.kind, show(decision), totalCost(processes(readEvents(logPath(cwd, issue)))));
+      const asked = decision.kind === "wait" && !waitsOnPlan(decision) ? `; fx answer ${issue} answers it` : "";
+      printer!.end(decision.kind, show(decision) + asked, totalCost(processes(readEvents(logPath(cwd, issue)))));
       return EXIT[decision.kind];
     }
     case "station": {
@@ -153,11 +161,15 @@ async function dispatch(argv: string[], io: Io, terminal: Terminal): Promise<num
       for (const text of status(cwd, issue, events, profile.models)) io.out(text);
       return 0;
     case "answer": {
-      const decision = next(loadFacts(cwd, issue, line!, events, profile.spec.dir), profile.models);
-      if (!waitsOnPlan(decision)) return usage(io, notWaiting(issue, decision));
+      const facts = loadFacts(cwd, issue, line!, events, profile.spec.dir);
+      const decision = next(facts, profile.models);
+      const asked = waitingOn(facts, decision);
+      if (!asked && !waitsOnPlan(decision)) return usage(io, notWaiting(issue, decision));
+      if (!asked && args.values.say !== undefined) return usage(io, `--say answers a station's one question: ${PLAN} has several`);
       const person = args.values.recommended || !terminal.stdin ? undefined : terminal.person;
-      const log = openLog({ issue, line: line!, clock, sinks: [fileSink(logPath(cwd, issue))] });
-      io.out(await withLock({ issue, cwd }, () => answerPlan({ cwd, issue, profile, person }, log)));
+      const log = openLog({ issue, line: line!, clock, sinks: [fileSink(logPath(cwd, issue)), ...sinks] });
+      const say = args.values.say;
+      io.out(await withLock({ issue, cwd }, () => (asked ? answerStation({ cwd, issue, person, say }, asked, log) : answerPlan({ cwd, issue, profile, person }, log))).finally(() => comment?.flush()));
       return 0;
     }
     case "resume":
@@ -214,7 +226,9 @@ function status(cwd: string, issue: string, events: Event[], models: Record<stri
       ? facts.phases.map((p) => row(`${station} ${p.id}`, facts.history.findLast((o) => o.station === station && o.phase === p.id)))
       : [row(station, facts.history.findLast((o) => o.station === station))]);
   const decision = next(facts, models);
-  const open = waitsOnPlan(decision) ? ["  open questions:", ...openQuestions(cwd, issue).flatMap((q) => [`    Q${q.n} ${q.question}`, `       Recommended: ${q.recommended}`])] : [];
+  const asked = waitingOn(facts, decision);
+  const open = waitsOnPlan(decision) ? ["  open questions:", ...openQuestions(cwd, issue).flatMap((q) => [`    Q${q.n} ${q.question}`, `       Recommended: ${q.recommended}`])]
+    : asked ? [`  question from ${askedBy(asked)}:`, `    ${asked.question}`, `  fx answer ${issue} answers it`] : [];
   return [`issue ${issue} on line ${line}`, ...rows, ...open, `next: ${show(decision)}`];
 }
 

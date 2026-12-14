@@ -41,8 +41,8 @@ function fakeClock() {
 const github: GitHub = { ...noPullRequests, issue: async () => ({ title: "Filter the menu", body: "Guests want one category." }) };
 
 const question = (n: number) => `### Q${n} Which category is the default?\nRecommended: all of them\nWhy: nobody misses a dish\n`;
-const asking = (...ns: number[]) => `# Plan: Filter the menu\n\n## Facts\n\n- the menu is in src/menu.ts\n\n## Decisions\n\n- D1 Chips: one row (from the issue)\n\n## Open\n\n${ns.map(question).join("\n")}`;
-const settled = (...decisions: string[]) => `# Plan: Filter the menu\n\n## Facts\n\n- the menu is in src/menu.ts\n\n## Decisions\n\n- D1 Chips: one row (from the issue)\n${decisions.map((d) => `${d}\n`).join("")}\n## Open\n`;
+const asking = (...ns: number[]) => `# Plan: Filter the menu\n\n## Facts\n\n- guests want one category, from the issue\n\n## Decisions\n\n- D1 Chips: one row (from the issue)\n\n## Open\n\n${ns.map(question).join("\n")}`;
+const settled = (...decisions: string[]) => `# Plan: Filter the menu\n\n## Facts\n\n- guests want one category, from the issue\n\n## Decisions\n\n- D1 Chips: one row (from the issue)\n${decisions.map((d) => `${d}\n`).join("")}\n## Open\n`;
 
 type Round = (cwd: string, job: StationJob) => void | "ask";
 

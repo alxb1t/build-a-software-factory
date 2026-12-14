@@ -1,19 +1,21 @@
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import type { Check } from "./accept.ts";
 import { readAnswers } from "./answers.ts";
 import { readBrief } from "./brief.ts";
 import { logPath, readEvents, type Log } from "./log.ts";
 import type { Outcome } from "./next.ts";
 import { workPath } from "./order.ts";
-import { readPlanFile, type Question } from "./planfile.ts";
+import { readPlanFile, type Fact, type Question } from "./planfile.ts";
 import type { Ask } from "./ports/person.ts";
+import type { PlanSource } from "./profile.ts";
+import type { Listed } from "./sources.ts";
 
 export const PLAN = "fx-plan";
 
-export type PlanInput = { brief: string; path: string; plan?: string; answers?: string; round: number; rounds: number };
+export type PlanInput = { brief: string; path: string; plan?: string; answers?: string; round: number; rounds: number; sources?: Listed[] };
 
-export type Where = { cwd: string; issue: string; profile: { plan: { rounds: number } } };
+export type Where = { cwd: string; issue: string; profile: { plan: { rounds: number; sources?: PlanSource[] } } };
 
 export const planPath = (cwd: string, issue: string) => join(dirname(workPath(cwd, issue)), "plan.md");
 export const answersPath = (cwd: string, issue: string) => join(dirname(workPath(cwd, issue)), "answers.md");
@@ -26,13 +28,13 @@ export function planRound(o: Where): number {
   return Math.min(finished.length + 1, o.profile.plan.rounds);
 }
 
-export function planInput(o: Where): PlanInput {
+export function planInput(o: Where, sources: Listed[] = []): PlanInput {
   const plan = text(planPath(o.cwd, o.issue));
   const answers = text(answersPath(o.cwd, o.issue));
   return {
     brief: readBrief(workPath(o.cwd, o.issue), ""), path: planPath(o.cwd, o.issue),
     ...(plan === undefined ? {} : { plan }), ...(answers === undefined ? {} : { answers }),
-    round: planRound(o), rounds: o.profile.plan.rounds,
+    round: planRound(o), rounds: o.profile.plan.rounds, sources,
   };
 }
 
@@ -79,7 +81,30 @@ const answered: Check = {
   },
 };
 
-export const planChecks: Check[] = [unmoved, untouched, plan, answered];
+const MAX_NAMED = 5;
+
+function originProblems(f: Fact, cwd: string, sources: string[]): string[] {
+  if (!f.origin) return [`'${f.text}' ends with no ', in <file>' or ', from <source>'`];
+  if ("from" in f.origin) return sources.includes(f.origin.from) ? [] : [`no source named '${f.origin.from}': name the issue or a source of the list`];
+  return f.origin.in.flatMap((file) => {
+    if (isAbsolute(file) || file.split("/").includes("..")) return [`${file} is not a path inside the checkout`];
+    return existsSync(join(cwd, file)) ? [] : [`no file ${file} in the checkout`];
+  });
+}
+
+const facts: Check = {
+  name: "facts",
+  needs: ["plan"],
+  rule: "every fact ends with where it is from: ', in <file>' for a file of the checkout, or ', from <source>' for the issue or a source of the list",
+  run: async (c) => {
+    const sources = ["the issue", ...(c.profile.plan.sources ?? []).map((s) => s.name)];
+    const found = readPlan(c.cwd, c.issue).cited.flatMap((f) => originProblems(f, c.cwd, sources).map((p) => `line ${f.line}: ${p}`));
+    if (found.length === 0) return undefined;
+    return `${found.slice(0, MAX_NAMED).join("; ")}${found.length > MAX_NAMED ? ` and ${found.length - MAX_NAMED} more` : ""}`;
+  },
+};
+
+export const planChecks: Check[] = [unmoved, untouched, plan, facts, answered];
 
 export const toAsk = (q: Question): Ask => ({ id: q.n, question: q.question, recommended: q.recommended, why: q.why });
 

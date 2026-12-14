@@ -32,6 +32,10 @@ test("a plan reads as its title, facts, decisions and open questions", () => {
       "The menu is filtered in `app/src/lib/menu.ts`, by search only",
       "Issue 16 keeps search, sort and page in the URL",
     ],
+    cited: [
+      { line: 4, text: "The menu is filtered in `app/src/lib/menu.ts`, by search only" },
+      { line: 5, text: "Issue 16 keeps search, sort and page in the URL" },
+    ],
     decisions: [
       { n: 1, point: "Where the chips sit", answer: "above the grid, under the search", source: "from the issue" },
       { n: 2, point: "More than one category at once", answer: "no, one at a time", source: "answered" },
@@ -50,7 +54,7 @@ test("\\r\\n reads the same as \\n", () => {
 
 test("every section may be empty", () => {
   assert.deepEqual(readPlanFile("# Plan: Nothing yet\n\n## Facts\n\n## Decisions\n\n## Open\n", "plan.md"), {
-    title: "Nothing yet", facts: [], decisions: [], open: [],
+    title: "Nothing yet", facts: [], cited: [], decisions: [], open: [],
   });
 });
 

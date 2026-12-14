@@ -78,7 +78,7 @@ Every model station goes through the same loop.
 
 | Station | Given | Must leave | Checks |
 |---|---|---|---|
-| fx-plan | the issue, the plan and answers so far, the round | `plan.md`; no commit | `no-change`, `clean`, `plan`, `answered` |
+| fx-plan | the issue, the sources, the plan and answers so far, the round | `plan.md`; no commit | `no-change`, `clean`, `plan`, `facts`, `answered` |
 | fx-cut | the issue, the folder for changes, the rules | a change: `proposal.md`, `specs/`, `tasks.md` | `clean`, `commit`, `branch`, `attribution`, `change`, `tasks`, `only-the-change`, `validate` |
 | fx-build | the phase, the work order, the base, the gate | a commit, or `noChange` | `clean`, `commit`, `branch`, `attribution`, `tasks-kept`, `comments`, `proof`, `gate` |
 | fx-simplify | the commit the change starts from | a commit or none | `clean`, `history`, `branch`, `attribution`, `comments`, `tasks-kept`, `gate` |
@@ -113,6 +113,8 @@ only when HEAD moved. fx-simplify gets one try and never halts: a failure drops 
 ```
 
 The last round (`plan.rounds`, default 3) asks nothing more: it settles each open point by its recommended answer.
+Before each round the script runs the profile's `plan.sources` commands and lists them in the input; each fact in
+`plan.md` says where it is from, a file of the checkout or a source, and the `facts` check holds it to that.
 
 ## The review
 
@@ -158,13 +160,16 @@ the run's table of model processes and their cost. Nothing is merged.
 └── <issue>/
     ├── work.md, brief.md    the work order and the issue
     ├── plan.md, answers.md  fx-plan's rounds
+    ├── sources/             the output of the plan's command sources
+    ├── asked.md             a person's answers to the other stations' questions
     ├── <station>.outcome.json
     ├── findings-<round>.json
     └── evidence-<n>.md, evidence-<n>.log
 ```
 
 - A **halt** stops the run: fix the cause, then `fx resume <issue>`; the halted station runs again.
-- A **wait** is the plan's open questions: `fx answer <issue>`, then `fx run` again.
+- A **wait** is a question to a person, the plan's or a station's: `fx answer <issue>`, then `fx run` again. A station
+  that asks a third time in one run halts instead.
 - An interrupted run goes on with `fx run` again, from where the log says it stopped.
 
 Exit codes: 0 done, 1 error, 2 usage, 3 halt, 4 wait, 5 a gate that is not ok.

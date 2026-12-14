@@ -48,6 +48,13 @@
     "link": "Refs"
   },
   "plan": {
-    "rounds": 2
+    "rounds": 2,
+    "sources": [
+      {
+        "name": "the open issues",
+        "about": "the titles of the other open issues of the repository: read it to see what is planned elsewhere, so the plan does not build what another issue asks for",
+        "command": "gh issue list -R alxb1t/build-a-software-factory --state open --limit 50"
+      }
+    ]
   }
 }

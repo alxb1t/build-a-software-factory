@@ -1,7 +1,7 @@
 // The driver: read the facts from the log, ask `next`, do what it says, log it, repeat.
 import { linkSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { answerPlan, waitsOnPlan } from "./answering.ts";
+import { answerPlan, answerStation, waitingOn, waitsOnPlan } from "./answering.ts";
 import { checkLine, checkLogLine, checkStation } from "./check.ts";
 import { COMMENT_POSTED } from "./comment.ts";
 import { loadFacts } from "./facts.ts";
@@ -52,7 +52,8 @@ async function walk(o: RunOptions): Promise<Decision> {
   for (;;) {
     noteWork(o, log);
     const events = readEvents(path);
-    const decision = next(loadFacts(o.cwd, o.issue, o.line, events, o.profile.spec.dir), o.profile.models);
+    const facts = loadFacts(o.cwd, o.issue, o.line, events, o.profile.spec.dir);
+    const decision = next(facts, o.profile.models);
     if (decision.kind === "station") {
       await runStation(o, log, { name: decision.station, model: decision.model, phase: decision.phase, manual: false, at });
       logged(path, decision.station);
@@ -60,6 +61,11 @@ async function walk(o: RunOptions): Promise<Decision> {
     }
     if (o.person && waitsOnPlan(decision)) {
       await answerPlan({ ...o, person: o.person }, log);
+      continue;
+    }
+    const asked = o.person ? waitingOn(facts, decision) : undefined;
+    if (asked) {
+      await answerStation(o, asked, log);
       continue;
     }
 

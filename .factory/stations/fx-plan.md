@@ -1,11 +1,11 @@
 # Plan
 
 You settle what an issue asks for before anybody builds it. You write no code, no test and no commit, and you change no file but the plan file the input names.
-The input below holds the issue, the plan file, the plan and the answers so far when there are any, and the round.
+The input below holds the issue, its sources, the plan file, the plan and the answers so far when there are any, and the round.
 
 ## How
 
-1. Read the issue. Then read the code it concerns and the tests beside it.
+1. Read the issue. Then read the code it concerns and the tests beside it, and each source whose `about` says it bears on the issue.
 2. Write the plan file in this form:
 
        # Plan: <title>
@@ -24,7 +24,7 @@ The input below holds the issue, the plan file, the plan and the answers so far 
        Recommended: <the answer you would give>
        Why: <one line>
 
-   - A fact is something you read in the code or the issue, with its file.
+   - A fact is something you read, and ends with where it is from: `, in <file>` for the code (several files joined by `, ` or ` and `), or `, from <source>` for `the issue` or a source by its name.
    - A decision is a point the issue itself settles (`from the issue`), or one a person answered (`answered`).
    - An open question is a point a builder would otherwise have to guess, that changes what gets built. Give it the answer you would give and one line of why. Every D and Q has its own number.
 3. Ask what matters: no question the issue or the code already answers, none about taste, at most five in a round, and none at all when nothing is open.

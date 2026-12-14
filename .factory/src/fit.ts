@@ -1,4 +1,4 @@
-const LIMIT = 65_000;
+export const LIMIT = 65_000;
 
 const CUT = "(cut: the description would pass GitHub's limit; the whole text is in the run's files)";
 

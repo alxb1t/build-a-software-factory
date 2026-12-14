@@ -51,3 +51,16 @@ test("lines typed ahead of the questions answer them in order, on one interface 
   person.close();
   assert.deepEqual(answers, ["by price", "", "soups"]);
 });
+
+test("the terminal person puts a station's question with its station and phase, and the prompt to go on with the proposed answer", async () => {
+  const t = terminal();
+  const answer = terminalPerson(t.input, t.output).ask({ station: "fx-build", phase: "2", question: "which file? I would take src/b.ts" });
+  t.input.write("src/a.ts\n");
+  assert.equal(await answer, "src/a.ts");
+  assert.equal(t.printed(), "\nfx-build phase 2 asks:\nwhich file? I would take src/b.ts\nYour answer (Enter: go on with the answer you proposed): ");
+  const cut = terminal();
+  const asked = terminalPerson(cut.input, cut.output).ask({ station: "fx-cut", question: "scope?" });
+  cut.input.end();
+  await assert.rejects(asked, /no answer to fx-cut: the input ended/);
+  assert.match(cut.printed(), /^\nfx-cut asks:\nscope\?\n/);
+});

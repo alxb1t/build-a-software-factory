@@ -1,7 +1,9 @@
 export type Source = "from the issue" | "answered" | "recommended";
 export type Decision = { n: number; point: string; answer: string; source: Source };
 export type Question = { n: number; question: string; recommended: string; why: string };
-export type PlanFile = { title: string; facts: string[]; decisions: Decision[]; open: Question[] };
+export type Origin = { in: string[] } | { from: string };
+export type Fact = { line: number; text: string; origin?: Origin };
+export type PlanFile = { title: string; facts: string[]; cited: Fact[]; decisions: Decision[]; open: Question[] };
 
 const SECTIONS = ["Facts", "Decisions", "Open"] as const;
 const MAX_OPEN = 5;
@@ -26,7 +28,7 @@ export function readPlanFile(text: string, path: string): PlanFile {
   const title = first === 0 ? lines[0].match(TITLE)?.[1].trim() : undefined;
   if (!title) fail(1, "no title: the first line must be '# Plan: <title>'");
 
-  const plan: PlanFile = { title: title as string, facts: [], decisions: [], open: [] };
+  const plan: PlanFile = { title: title as string, facts: [], cited: [], decisions: [], open: [] };
   const used = new Map<number, string>();
   let section = -1;
   let pending: Pending | undefined;
@@ -59,6 +61,7 @@ export function readPlanFile(text: string, path: string): PlanFile {
     if (name === "Facts") {
       const fact = line.match(FACT) ?? fail(n, `not a fact, '- <text>': '${line}'`);
       plan.facts.push(fact[1].trim());
+      plan.cited.push(cite(fact[1].trim(), n));
     } else if (name === "Decisions") {
       const decision = line.match(DECISION) ?? fail(n, `not a decision, '- D<n> <point>: <answer> (from the issue|answered|recommended)': '${line}'`);
       const [, id, point, answer, source] = decision;
@@ -90,3 +93,17 @@ export function readPlanFile(text: string, path: string): PlanFile {
   if (section < SECTIONS.length - 1) fail(lines.length, `no '## ${SECTIONS[section + 1]}' section`);
   return plan;
 }
+
+const IN = ", in ";
+const FROM = ", from ";
+
+function cite(fact: string, line: number): Fact {
+  const at = Math.max(fact.lastIndexOf(IN), fact.lastIndexOf(FROM));
+  if (at < 0) return { line, text: fact };
+  const text = fact.slice(0, at);
+  if (fact.startsWith(FROM, at)) return { line, text, origin: { from: fact.slice(at + FROM.length).trim() } };
+  const files = fact.slice(at + IN.length).split(/, | and /).map(file).filter((f) => f !== "");
+  return files.length === 0 ? { line, text: fact } : { line, text, origin: { in: files } };
+}
+
+const file = (named: string) => named.trim().replace(/^`(.*)`$/, "$1").replace(/:\d+(-\d+)?$/, "");

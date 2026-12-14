@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { main } from "../src/cli.ts";
@@ -214,4 +215,246 @@ test("a wait on another station than fx-plan lists no questions", async (t) => {
   log("wait", { station: "fx-cut", who: "person", why: "scope?" });
   await sink.flush();
   assert.ok(!calls().at(-1)!.files.body.includes("Open questions"));
+});
+
+const PLAN_FILE = [
+  "# Plan: The menu's filter",
+  "",
+  "## Facts",
+  "",
+  "- The menu lists dishes, in src/menu.ts",
+  "- A person asked for a filter, from the issue",
+  "",
+  "## Decisions",
+  "",
+  "- D1 Where the filter sits: above the list (from the issue)",
+  "",
+  "## Open",
+  "",
+  "### Q2 Which category is the default?",
+  "Recommended: all of them",
+  "Why: nobody misses a dish",
+  "### Q3 Chips or a select?",
+  "Recommended: chips",
+  "Why: one tap",
+].join("\n");
+
+const SETTLED_FILE = [
+  "# Plan: The menu's filter",
+  "",
+  "## Facts",
+  "",
+  "- The menu lists dishes, in src/menu.ts",
+  "- A person asked for a filter, from the issue",
+  "",
+  "## Decisions",
+  "",
+  "- D1 Where the filter sits: above the list (from the issue)",
+  "- D2 The default category: soups (answered)",
+  "- D3 Chips or a select: chips (recommended)",
+  "",
+  "## Open",
+].join("\n");
+
+const runDir = (cwd: string) => join(cwd, ".tmp", "factory", "runs", "5");
+
+function writePlan(cwd: string, text: string, answers?: string) {
+  mkdirSync(runDir(cwd), { recursive: true });
+  writeFileSync(join(runDir(cwd), "plan.md"), text);
+  if (answers !== undefined) writeFileSync(join(runDir(cwd), "answers.md"), answers);
+}
+
+const planOf = (body: string) => body.slice(body.indexOf("### The plan"), body.indexOf("Cost so far"));
+
+test("while the plan has open questions the comment shows the round, the decisions, each open question with its recommended answer and why, how to answer, and the facts folded", async (t) => {
+  const calls = recordingGh(t, posted);
+  const cwd = checkout();
+  writePlan(cwd, PLAN_FILE);
+  const { sink, log } = planned(cwd);
+  log("run.started", {});
+  log("station.finished", { station: "fx-plan", status: "ask", why: "2 questions: fx answer 5", data: { round: 1, questions: QUESTIONS }, attempt: 1 });
+  log("plan.asked", { round: 1, questions: 2 });
+  await sink.flush();
+  const body = calls().at(-1)!.files.body;
+  assert.ok(body.indexOf("| fx-release | - |") < body.indexOf("### The plan"), body);
+  assert.equal(planOf(body), [
+    "### The plan",
+    "",
+    "Round 1 of 3",
+    "",
+    "| Point | Decision | By |",
+    "| --- | --- | --- |",
+    "| Where the filter sits | above the list | the issue |",
+    "",
+    "**Open**",
+    "",
+    "- Q2 Which category is the default?",
+    "  Recommended: all of them",
+    "  Why: nobody misses a dish",
+    "- Q3 Chips or a select?",
+    "  Recommended: chips",
+    "  Why: one tap",
+    "",
+    "Answer with fx answer 5, in the checkout the run is in.",
+    "",
+    "<details><summary>2 facts</summary>",
+    "",
+    "- The menu lists dishes, in src/menu.ts",
+    "- A person asked for a filter, from the issue",
+    "",
+    "</details>",
+    "",
+    "",
+  ].join("\n"));
+  assert.ok(!body.includes("Open questions:"), body);
+});
+
+test("once the answers are written the comment shows no open question and no line on how to answer", async (t) => {
+  const calls = recordingGh(t, posted);
+  const cwd = checkout();
+  writePlan(cwd, PLAN_FILE, "### Q2 Which category is the default?\nAnswer: soups\nBy: person\n\n### Q3 Chips or a select?\nAnswer: chips\nBy: recommended\n\n");
+  const { sink, log } = planned(cwd);
+  log("plan.asked", { round: 1, questions: 2 });
+  log("plan.answered", { answers: [{ id: 2, by: "person" }, { id: 3, by: "recommended" }] });
+  await sink.flush();
+  const plan = planOf(calls().at(-1)!.files.body);
+  assert.ok(plan.startsWith("### The plan\n\nRound 1 of 3\n"), plan);
+  assert.ok(!plan.includes("**Open**"), plan);
+  assert.ok(!plan.includes("fx answer"), plan);
+});
+
+test("a settled plan says in how many rounds, and each decision says who took it as the pull request does", async (t) => {
+  const calls = recordingGh(t, posted);
+  const cwd = checkout();
+  writePlan(cwd, SETTLED_FILE, "### Q2 Which category is the default?\nAnswer: soups\nBy: person\n\n### Q3 Chips or a select?\nAnswer: chips\nBy: recommended\n\n");
+  const { sink, log } = planned(cwd);
+  log("plan.asked", { round: 1, questions: 2 });
+  log("plan.settled", { decisions: 3, rounds: 2 });
+  await sink.flush();
+  const plan = planOf(calls().at(-1)!.files.body);
+  assert.ok(plan.startsWith([
+    "### The plan",
+    "",
+    "Settled in 2 rounds",
+    "",
+    "| Point | Decision | By |",
+    "| --- | --- | --- |",
+    "| Where the filter sits | above the list | the issue |",
+    "| The default category | soups | a person |",
+    "| Chips or a select | chips | recommended |",
+    "",
+    "<details><summary>2 facts</summary>",
+  ].join("\n")), plan);
+  assert.ok(!plan.includes("**Open**"), plan);
+});
+
+test("a run with no plan file, or one that does not read, has no plan section", async (t) => {
+  const calls = recordingGh(t, posted);
+  const cwd = checkout();
+  const { sink, log } = planned(cwd);
+  log("run.started", {});
+  await sink.flush();
+  writePlan(cwd, "not a plan");
+  log("plan.asked", { round: 1, questions: 2 });
+  await sink.flush();
+  for (const call of calls()) assert.ok(!call.files.body.includes("### The plan"), call.files.body);
+});
+
+test("plan.asked, plan.answered and plan.settled each update the comment", async (t) => {
+  const calls = recordingGh(t, posted);
+  const cwd = checkout();
+  writePlan(cwd, PLAN_FILE);
+  const { sink, log } = planned(cwd);
+  log("plan.asked", { round: 1, questions: 2 });
+  log("plan.answered", { answers: [] });
+  log("plan.settled", { decisions: 1, rounds: 2 });
+  await sink.flush();
+  assert.deepEqual(calls().map((c) => c.args[3]), ["POST", "PATCH", "PATCH"]);
+  assert.match(calls().at(-1)!.files.body, /Settled in 2 rounds/);
+});
+
+test("fx answer updates the issue's comment with the answers written", async (t) => {
+  const calls = recordingGh(t, posted);
+  const cwd = checkout();
+  execFileSync("git", ["init", "-q", "-b", "dev"], { cwd });
+  writePlan(cwd, PLAN_FILE);
+  const log = openLog({ issue: "5", line: "planned", clock: () => new Date("2026-12-13T10:00:00Z"), sinks: [fileSink(logPath(cwd, "5"))] });
+  log("run.started", { branch: "fx/5" });
+  log("station.started", { station: "fx-plan", attempt: 1 });
+  log("station.finished", { station: "fx-plan", status: "ask", why: "2 questions: fx answer 5", data: { round: 1, questions: QUESTIONS }, attempt: 1 });
+  log("plan.asked", { round: 1, questions: 2 });
+  log("wait", { station: "fx-plan", who: "person", why: "2 questions: fx answer 5" });
+  const quiet = { out: () => {}, err: () => {} };
+  assert.equal(await main(["answer", "5", "--recommended", "--cwd", cwd], quiet), 0);
+  const comments = calls().filter((c) => c.args[0] === "api");
+  assert.equal(comments.length, 1);
+  assert.ok(!planOf(comments[0].files.body).includes("**Open**"), comments[0].files.body);
+});
+
+test("a plan too long for a comment loses its facts first, with a line that says how many were left out", async (t) => {
+  const calls = recordingGh(t, posted);
+  const cwd = checkout();
+  const facts = Array.from({ length: 400 }, (_, i) => `- Fact ${i} ${"x".repeat(200)}, from the issue`);
+  writePlan(cwd, PLAN_FILE.replace("- A person asked for a filter, from the issue", facts.join("\n")));
+  const { sink, log } = planned(cwd);
+  log("plan.asked", { round: 1, questions: 2 });
+  await sink.flush();
+  const body = calls().at(-1)!.files.body;
+  assert.ok(body.length <= 65_000, String(body.length));
+  assert.ok(body.includes("<details><summary>401 facts</summary>"), body.slice(0, 2000));
+  const left = body.match(/\((\d+) facts left out: the comment would pass GitHub's limit; the whole plan is in the run's files\)/);
+  assert.ok(left, body.slice(-500));
+  const shown = (body.match(/^- Fact \d+ /gm) ?? []).length;
+  assert.equal(shown + 1 + Number(left[1]), 401);
+  assert.ok(Number(left[1]) > 0);
+  assert.ok(body.includes("- Q3 Chips or a select?"), "the open questions stay");
+  assert.ok(body.includes("Cost so far:"), "the rest of the comment stays");
+});
+
+test("a plan the checks rejected is not shown on the issue, neither its questions nor its facts nor how to answer", async (t) => {
+  const calls = recordingGh(t, posted);
+  const cwd = checkout();
+  writePlan(cwd, PLAN_FILE);
+  const { sink, log } = planned(cwd);
+  log("run.started", {});
+  log("station.started", { station: "fx-plan", attempt: 1 });
+  log("station.finished", { station: "fx-plan", status: "halt", why: "facts: no file", data: { needs: "fix the cause" }, attempt: 1 });
+  log("halt", { why: "facts: no file" });
+  await sink.flush();
+  for (const call of calls()) {
+    assert.ok(!call.files.body.includes("### The plan"), call.files.body);
+    assert.ok(!call.files.body.includes("fx answer 5, in"), call.files.body);
+  }
+});
+
+test("a second round's plan the checks rejected does not stand on the issue as round 1's", async (t) => {
+  const calls = recordingGh(t, posted);
+  const cwd = checkout();
+  writePlan(cwd, PLAN_FILE);
+  const { sink, log } = planned(cwd);
+  log("station.started", { station: "fx-plan", attempt: 1 });
+  log("plan.asked", { round: 1, questions: 2 });
+  log("station.finished", { station: "fx-plan", status: "ask", why: "2 questions", data: { round: 1, questions: QUESTIONS }, attempt: 1 });
+  log("plan.answered", { answers: [] });
+  log("station.started", { station: "fx-plan", attempt: 1 });
+  log("station.finished", { station: "fx-plan", status: "halt", why: "facts: no file", data: { needs: "fix the cause" }, attempt: 1 });
+  await sink.flush();
+  const body = calls().at(-1)!.files.body;
+  assert.ok(!body.includes("### The plan"), body);
+});
+
+test("a plan not settled after its last round shows as that round's, with no question to answer through fx answer", async (t) => {
+  const calls = recordingGh(t, posted);
+  const cwd = checkout();
+  writePlan(cwd, PLAN_FILE);
+  const { sink, log } = planned(cwd);
+  log("plan.asked", { round: 2, questions: 2 });
+  log("station.started", { station: "fx-plan", attempt: 1 });
+  log("station.finished", { station: "fx-plan", status: "halt", why: "the plan is not settled after 3 rounds", data: { round: 3, needs: "answer by hand" }, attempt: 1 });
+  log("halt", { why: "the plan is not settled after 3 rounds" });
+  await sink.flush();
+  const plan = planOf(calls().at(-1)!.files.body);
+  assert.ok(plan.startsWith("### The plan\n\nRound 3 of 3\n"), plan);
+  assert.ok(!plan.includes("**Open**"), plan);
+  assert.ok(!plan.includes("fx answer"), plan);
 });

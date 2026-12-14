@@ -1,17 +1,21 @@
+import { readAnswers, unanswered } from "./answers.ts";
 import { dollars, oneLine, processes, table, totalCost } from "./body.ts";
+import { LIMIT } from "./fit.ts";
 import { LINES } from "./lines.ts";
 import { fileSink, logPath, readEvents, type Event, type Sink } from "./log.ts";
 import { PHASED } from "./next.ts";
-import { PLAN } from "./planning.ts";
+import type { PlanFile } from "./planfile.ts";
+import { answersPath, PLAN, readPlan } from "./planning.ts";
 import type { GitHub } from "./ports/github.ts";
 import type { Profile } from "./profile.ts";
 import { forked, type Repos } from "./repos.ts";
+import { decidedBy } from "./settled.ts";
 
 export const COMMENT_POSTED = "comment.posted";
 
 export type CommentSink = Sink & { flush(): Promise<void> };
 
-const UPDATES = ["run.started", "station.finished", "halt", "wait", "run.finished"];
+const UPDATES = ["run.started", "station.finished", "halt", "wait", "run.finished", "plan.asked", "plan.answered", "plan.settled"];
 
 export function commentSink(o: { cwd: string; issue: string; profile: Profile; github: GitHub; repos?: Repos }): CommentSink {
   const wanted = /^\d+$/.test(o.issue) && o.profile.comment !== false;
@@ -35,24 +39,86 @@ export function commentSink(o: { cwd: string; issue: string; profile: Profile; g
       if (untold) console.error(`fx: no comment on the issue: it lives in ${o.repos?.issues}, not in this repository`);
       untold = false;
       if (!on) return;
-      const body = render(event.line, readEvents(logPath(o.cwd, o.issue)));
+      const body = render(o, event.line, readEvents(logPath(o.cwd, o.issue)));
       queue = queue.then(() => keep(body, event)).catch((error: Error) => console.error(`fx: the issue comment failed: ${error.message}`));
     },
     flush: () => queue,
   };
 }
 
-function render(line: string, events: Event[]): string {
+type Where = { cwd: string; issue: string; profile: Profile };
+
+function render(o: Where, line: string, events: Event[]): string {
   const url = events.findLast((e) => e.event === "release.pr")?.url;
-  return [
+  const stands = events.findLast(ofPlan);
+  const round = stands && roundOf(stands);
+  const plan = round === undefined ? undefined : readable(o);
+  const body = (kept: number) => [
     `**${line}**: ${state(events)}`,
     "",
     ...table(["Station", "Status", "Why"], rows(line, events)),
     "",
-    ...openQuestions(events),
+    ...(plan ? planSection(o, events, plan, Number(round), kept) : openQuestions(events)),
     ...(url ? [`Pull request: ${url}`] : []),
     `Cost so far: ${dollars(totalCost(processes(events)))}`,
   ].join("\n") + "\n";
+  let kept = plan?.facts.length ?? 0;
+  let text = body(kept);
+  while (text.length > LIMIT && kept > 0) text = body(--kept);
+  return text;
+}
+
+const ofPlan = (e: Event) => ["plan.asked", "plan.settled"].includes(e.event) || (["station.started", "station.finished"].includes(e.event) && e.station === PLAN);
+
+function roundOf(e: Event): unknown {
+  if (e.event === "station.finished") return (e.data as { round?: unknown } | undefined)?.round;
+  return e.round ?? e.rounds;
+}
+
+function asking(events: Event[]): boolean {
+  const last = events.findLast((e) => e.event === "halt" || ofPlan(e));
+  return last?.event === "plan.asked" || (last?.event === "station.finished" && last.status === "ask");
+}
+
+function readable(o: Where): PlanFile | undefined {
+  try {
+    return readPlan(o.cwd, o.issue);
+  } catch {
+    return undefined;
+  }
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function planSection(o: Where, events: Event[], plan: PlanFile, round: number, kept: number): string[] {
+  const answers = readAnswers(answersPath(o.cwd, o.issue));
+  const settled = events.findLast((e) => e.event === "plan.settled");
+  const open = asking(events) ? unanswered(plan, answers) : [];
+  const left = plan.facts.length - kept;
+  return [
+    "### The plan",
+    "",
+    settled ? `Settled in ${plural(Number(settled.rounds), "round")}` : `Round ${round} of ${o.profile.plan.rounds}`,
+    "",
+    ...(plan.decisions.length === 0 ? [] : [...table(["Point", "Decision", "By"], plan.decisions.map((d) => [d.point, d.answer, decidedBy(d, answers)])), ""]),
+    ...(open.length === 0 ? [] : [
+      "**Open**",
+      "",
+      ...open.flatMap((q) => [`- Q${q.n} ${oneLine(q.question)}`, `  Recommended: ${oneLine(q.recommended)}`, `  Why: ${oneLine(q.why)}`]),
+      "",
+      `Answer with fx answer ${o.issue}, in the checkout the run is in.`,
+      "",
+    ]),
+    ...(plan.facts.length === 0 ? [] : [
+      `<details><summary>${plural(plan.facts.length, "fact")}</summary>`,
+      "",
+      ...plan.facts.slice(0, kept).map((f) => `- ${oneLine(f)}`),
+      ...(left === 0 ? [] : [`(${plural(left, "fact")} left out: the comment would pass GitHub's limit; the whole plan is in the run's files)`]),
+      "",
+      "</details>",
+      "",
+    ]),
+  ];
 }
 
 type Asked = { id: unknown; question: unknown; recommended: unknown };

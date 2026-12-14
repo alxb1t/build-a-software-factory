@@ -55,12 +55,13 @@ plan's rounds, asked questions, answers and settling, a review or fix step of fx
 its seconds and cost) and its round's findings counted, each evidence command, the push and the pull request, and a
 station finished (`fx-build 1 done in 41s, $0.38: <why>`, `halt` or `ask` in the place of `done`). Other events print
 nothing. The last line is `done in 1m 28s, $0.74`, the whole run's cost summed over the processes in the log as the
-pull request's description sums it, or the halt or wait as `fx next` prints it with `(in <time>, <cost>)` after it.
+pull request's description sums it, or the halt or wait as `fx next` prints it with `(in <time>, <cost>)` after it
+(a wait on a station other than fx-plan with `; fx answer <issue> answers it` before that).
 `fx station` prints the same lines for its station, then `<station>: <status> (<why>)`; `--stub` runs print them too.
 When standard output is a terminal the lines are coloured unless `NO_COLOR` is set (the time and detail lines dim, a
 station bold cyan, `done` and `ok` green, `rejected`, `halt`, `failed` and `red` red, `ask`, `wait` and `not available`
 yellow, a url underlined), and while a station or a step runs one more line at the bottom, `  fx-build 1 working 0:23`,
-is rewritten every second. It is erased before each other line, what the model process or the factory writes to stderr included, while a person is asked the plan's questions, and when
+is rewritten every second. It is erased before each other line, what the model process or the factory writes to stderr included, while a person is asked a question, and when
 the run ends, halts or is interrupted. Not at a terminal the lines are plain text and there is no such line.
 
 The work order and `brief.md` beside it are read once, `work.read` logging the phases and a hash of both files. When
@@ -184,9 +185,24 @@ there are any, and `Round <n> of <N>`, `N` the profile's `plan.rounds` (1 to 5, 
 ask nothing more and settle every open point by its recommended answer. The round's number is one more than the
 finished rounds of the run (those whose `station.finished` carries `data.round`), at most `N`.
 
+A round reads more than the issue and the code when the profile names sources (`src/sources.ts`): `plan.sources`, a
+list of `{ "name", "about", "command" }` or `{ "name", "about", "path" }`, exactly one of `command` and `path`. A name
+is a few plain words, unique, and neither `the issue` nor `the code`; `about` is one line on what the source holds and
+when to read it; a path is inside the repository, with no `..`. Before each round the script runs every `command`
+itself, `{issue}` replaced by the run's issue, in the checkout, with the gate step's time limit, and writes its output,
+the last 200,000 characters, to `sources/<n>-<name with spaces as hyphens>.txt` in the run's folder; a command that
+fails or times out leaves `not available: <why>` there, and the round goes on. A `path` is not copied, only checked
+to exist. Each logs `plan.source` (`name`, `ok`, `seconds`, `chars`). The round's input lists them under `### Sources`:
+`the issue`, `the code`, then each source's name, its `about` and the file or path to read. The model runs none of
+these commands. A fact in the plan ends with where it is from: `, in <file>` for the code (several files joined by `, `
+or ` and `, each perhaps in backticks and ending `:<line>` or `:<line>-<line>`), or `, from <source>` for `the issue`
+or a source of the profile.
+
 Both files are in the run's folder: `plan.md`, which the model writes (`src/planfile.ts`), and `answers.md`, which the
 script writes (`src/answers.ts`). After a round whose outcome is `done` or `ask` the script checks `unmoved` (HEAD did not move),
-`clean`, `plan` (the plan file exists and reads) and `answered` (every question of `answers.md` is a decision under its
+`clean`, `plan` (the plan file exists and reads), `facts` (each fact ends with where it is from, each file it names
+is in the checkout, each source it names is `the issue` or one of the profile's; the failure names at most five facts
+by their line in the plan file) and `answered` (every question of `answers.md` is a decision under its
 number and not open, with the source `answered` where the answer is `By: person` and `recommended` where it is
 `By: recommended`). A failure puts the tree back where the round began and is handed back like a build phase's,
 then a halt. Then the script decides:
@@ -209,16 +225,37 @@ with standard input and output both a terminal does the same there and goes on w
 process; otherwise it stops with exit code 4, its last line naming `fx answer <issue>`. `fx status` on such a run lists
 the open questions under its rows, each with its recommended answer.
 
+Any other station may end `ask` too, its `why` the question and the answer it would give, and the run waits on it.
+`fx answer <issue>` on such a run prints the station (`fx-build phase 2 asks:`), the question as the station wrote it
+and `Your answer (Enter: go on with the answer you proposed): `. With `--say <text>` the answer is the text and nobody
+is asked; with `--recommended`, an empty line, or an input that is not a terminal and no `--say`, the answer is `Go on
+with the answer you proposed.`. `--say` on a run that waits on fx-plan is a usage error: a plan has several questions.
+The answer goes to `asked.md` in the run's folder, which the script alone writes (`src/asked.ts`), one block an answer:
+
+```
+### fx-build phase 2
+Question: which file? I would take src/b.ts
+Answer: take src/c.ts
+By: person
+```
+
+`By: recommended` for the proposed answer. It logs `station.answered` (`station`, `phase`, `by`, never the text) and
+`halt.cleared`, and prints `issue <n>: answer written; fx run goes on with <station>`. The station's input from then
+on holds `### A person answered your question`: each question and answer given to that station and phase in this run,
+the latest last, and that this is a decision to build on, not to ask again. `fx run` at a terminal asks there and goes
+on in the same process, as for fx-plan; not at a terminal it stops with exit code 4. A station (and phase) that asks a
+third time in one run is not asked again: the run halts, `<station> asked three times`, needing the point settled by
+hand in the work order and the run started anew, or `fx resume` to let it try once more. `fx status` on a run that
+waits on a station shows its question under the rows, and that `fx answer <issue>` answers it.
+
 Once the plan is settled (`plan.settled` is in the log), the cut's input gains `### The plan a person settled`: the
 plan's Facts and Decisions as they stand in the plan file (`src/settled.ts`), and the sentence that the decisions are
 to be built and hold where they and the issue differ. The pull request's description gains `## Decisions` after "The
 spec": a table `| Point | Decision | By |`, By `the issue`, `a person` or `recommended` (an answer in `answers.md` says
 which; else the decision's source), and under it `<n> rounds of questions`, `<n>` the rounds the plan took. The
-issue's comment has a row for fx-plan, and while the run waits on it, the open questions under the table, each with its recommended answer. A run with no
-settled plan, such as one on `feature`, has none of these: its cut is given what it always was.
-
-Not built yet: sources other than the issue and the code, the plan mirrored into the issue, and a check of each fact's
-file.
+issue's comment has a row for fx-plan and, while the plan file reads, the plan as it stands under the table (see "The
+issue comment"). A run with no settled plan, such as one on `feature`, has none of these: its cut is given what it
+always was.
 
 ## The converge station
 
@@ -345,9 +382,16 @@ table of `## The run`. A cut is made at a line's end and says so; the evidence's
 
 `fx run` and `fx station` (not with `--stub`) keep one comment on the run's issue (`src/comment.ts`), when the issue is
 a number, the profile's `comment` is not `false` (default true) and the issue lives in the home repository: the line and its state (`running`,
-`halted: <why>`, `waiting`, `done`), a row for each station and phase, the open questions while the run waits on
-fx-plan, the pull request and the cost so far. It is
-posted on the first of `run.started`, `station.finished`, `halt`, `wait` and `run.finished`, then updated; its id is
+`halted: <why>`, `waiting`, `done`), a row for each station and phase, the plan, the pull request and the cost so far.
+The plan is `### The plan`, while the run's plan file reads and its last round passed the checks (a rejected or
+unfinished round is not shown): `Round <n> of <N>` or `Settled in <n> rounds`, the decisions as a table
+`| Point | Decision | By |` (By as in the pull request's description), while the run asks its questions `**Open**` with
+each one's recommended answer and why and the line `Answer with fx answer <issue>, in the checkout the run is in.`,
+then the facts folded in `<details>`. With no plan to show, a run that waits on fx-plan lists the open questions of its
+last ask instead. A comment that would pass GitHub's limit (the one `src/fit.ts` holds the pull
+request's description to) loses facts from the end, with a line that says how many were left out. It is
+posted on the first of `run.started`, `station.finished`, `halt`, `wait`, `run.finished`, `plan.asked`, `plan.answered`
+(`fx answer` too) and `plan.settled`, then updated; its id is
 logged once (`comment.posted`), so a later process updates the same one. A failing `gh` never fails the run. When the
 issue lives in another repository, as in a fork, the run posts no comment and says so once on stderr:
 `fx: no comment on the issue: it lives in <repo>, not in this repository`.
@@ -361,8 +405,10 @@ node .factory/fx.ts station <name> <issue> [--stub]  run one station by hand (re
                                                      out of turn it is a manual run, which changes no standing);
                                                      fx-build takes --phase <id>, the next phase without it
 node .factory/fx.ts status <issue>                   where the run stands, from the log; fx-build one row a phase
-node .factory/fx.ts answer <issue> [--recommended]  answer the plan's open questions (Enter takes the recommended
-                                                     one); --recommended, or no terminal: every recommended answer
+node .factory/fx.ts answer <issue> [--recommended] [--say <text>]  answer what the run waits on: the plan's open
+                                                     questions (Enter takes the recommended one), or a station's one
+                                                     question (Enter goes on with the answer it proposed; --say <text>
+                                                     answers with the text); --recommended, or no terminal: those
 node .factory/fx.ts resume <issue>                   clear a halt; the halted station runs again
 node .factory/fx.ts gate <tier> [--issue <n>]        run a tier of the profile's gate (the script's checks, never a model's);
                                                      prints each step, exits 5 on a red or a not-run step
@@ -400,11 +446,13 @@ src/order.ts     where a run's work order comes from
 src/branch.ts    the branch a run works on, the fetch, and its base
 src/start.ts     the common start: restore a marker, the work order, the branch
 src/plan.ts      the work order read once, and the halt when it changes
-src/planfile.ts  fx-plan's plan.md: its title, facts, decisions and open questions, read and checked
+src/planfile.ts  fx-plan's plan.md: its title, facts and where each is from, decisions and open questions, read and checked
 src/answers.ts   fx-plan's answers.md: an answer appended, the answers read back, the questions still open
 src/planning.ts  fx-plan's round: its input, its checks and what the script decides after it
+src/sources.ts   the sources a plan reads besides the issue and the code: run or checked, and listed for the round
 src/settled.ts   a settled plan read for the cut and the pull request, with who decided each point
-src/answering.ts the person's answers to the plan's open questions, written down, and the wait cleared
+src/asked.ts     asked.md: a person's answers to a station's questions, appended and read back
+src/answering.ts the person's answers to the plan's open questions or a station's question, written down, and the wait cleared
 src/interrupted.ts  the marker of an interrupted proof, and putting its files back
 src/input.ts     a station's whole prompt, built from its parts
 src/accept.ts    the checks after a station, a list for each station

@@ -1,9 +1,10 @@
 import { appendAnswer, readAnswers, unanswered, type By } from "./answers.ts";
+import { appendAsked, askedPath, named, PROPOSED } from "./asked.ts";
 import type { Log } from "./log.ts";
-import type { Decision } from "./next.ts";
+import type { Decision, Facts } from "./next.ts";
 import type { Question } from "./planfile.ts";
 import { answersPath, PLAN, planRound, readPlan, toAsk, type Where } from "./planning.ts";
-import type { Person } from "./ports/person.ts";
+import type { Person, StationAsk } from "./ports/person.ts";
 
 export const waitsOnPlan = (d: Decision): boolean => d.kind === "wait" && d.station === PLAN;
 
@@ -28,7 +29,29 @@ export async function answerPlan(o: Where & { person?: Person }, log: Log): Prom
   return `issue ${o.issue}: ${given.length} answers written; fx run goes on with round ${planRound(o)}`;
 }
 
+export function waitingOn(facts: Facts, d: Decision): StationAsk | undefined {
+  if (d.kind !== "wait" || d.station === undefined || d.station === PLAN) return undefined;
+  const phase = facts.history.findLast((o) => o.station === d.station && o.status === "ask")?.phase;
+  return { station: d.station, ...(phase === undefined ? {} : { phase }), question: d.why };
+}
+
+export async function answerStation(o: { cwd: string; issue: string; person?: Person; say?: string }, asked: StationAsk, log: Log): Promise<string> {
+  let typed = o.say ?? "";
+  if (o.say === undefined && o.person) {
+    try {
+      typed = await o.person.ask(asked);
+    } finally {
+      o.person.close();
+    }
+  }
+  const by: By = typed.trim() ? "person" : "recommended";
+  appendAsked(askedPath(o.cwd, o.issue), { ...asked, answer: by === "person" ? typed : PROPOSED, by });
+  log("station.answered", { station: asked.station, phase: asked.phase, by });
+  log("halt.cleared", { station: asked.station });
+  return `issue ${o.issue}: answer written; fx run goes on with ${named(asked)}`;
+}
+
 export function notWaiting(issue: string, d: Decision): string {
-  const on = d.kind === "wait" ? `it waits on ${d.station ?? d.who}` : d.kind === "halt" ? `it is halted at ${d.station ?? "its start"}` : "it waits on nothing";
-  return `issue ${issue} does not wait on ${PLAN}: ${on}`;
+  const on = d.kind === "halt" ? `it is halted at ${d.station ?? "its start"}` : "it waits on nothing";
+  return `issue ${issue} waits on no question: ${on}`;
 }

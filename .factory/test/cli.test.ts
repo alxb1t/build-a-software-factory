@@ -330,7 +330,7 @@ test("the exit codes: wait is 4 from run and from station, halt is 3, a thrown e
 
   const asked = fx("ask", "run", "1", "--line", "bugfix");
   assert.equal(asked.status, 4);
-  assert.match(asked.stdout, /wait fx-build on person: which file\? \(in \d+s, \$0\.00\)\n$/);
+  assert.match(asked.stdout, /wait fx-build on person: which file\?; fx answer 1 answers it \(in \d+s, \$0\.00\)\n$/);
   const next = fx("ask", "next", "1").stdout;
   for (const name of ["fx-build", "fx-release"]) {
     const refused = fx("done", "station", name, "1");
@@ -455,8 +455,8 @@ const planQuestions = [
 
 function planningClaude(dir: string): string {
   const bin = join(dir, "planning-claude.mjs");
-  const asking = `# Plan: Filter\n\n## Facts\n\n- the menu is in src/menu.ts\n\n## Decisions\n\n- D1 Chips: one row (from the issue)\n\n## Open\n\n${planQuestions.map((q) => `### Q${q.id} ${q.question}\nRecommended: ${q.recommended}\nWhy: ${q.why}\n`).join("\n")}`;
-  const settled = "# Plan: Filter\n\n## Facts\n\n- the menu is in src/menu.ts\n\n## Decisions\n\n- D1 Chips: one row (from the issue)\n- D2 Default: all (SOURCE2)\n- D3 Order: by name (SOURCE3)\n\n## Open\n";
+  const asking = `# Plan: Filter\n\n## Facts\n\n- guests want one category, from the issue\n\n## Decisions\n\n- D1 Chips: one row (from the issue)\n\n## Open\n\n${planQuestions.map((q) => `### Q${q.id} ${q.question}\nRecommended: ${q.recommended}\nWhy: ${q.why}\n`).join("\n")}`;
+  const settled = "# Plan: Filter\n\n## Facts\n\n- guests want one category, from the issue\n\n## Decisions\n\n- D1 Chips: one row (from the issue)\n- D2 Default: all (SOURCE2)\n- D3 Order: by name (SOURCE3)\n\n## Open\n";
   writeFileSync(bin, `#!/usr/bin/env node
 import { basename, dirname, join } from "node:path";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -530,7 +530,7 @@ test("answer asks each open question, writes what is typed and the recommended a
   assert.deepEqual(s.events().at(-1)?.event, "halt.cleared");
   const goes = await s.fx(nobody(), "run", "1");
   assert.equal(goes.code, 4);
-  assert.match(bare(goes.out.at(-1)!), /^wait fx-cut on person: stop here \(in \d+s, \$0\.00\)$/);
+  assert.match(bare(goes.out.at(-1)!), /^wait fx-cut on person: stop here; fx answer 1 answers it \(in \d+s, \$0\.00\)$/);
   assert.equal(s.events().findLast((e) => e.event === "station.finished" && e.station === "fx-plan")?.why, "settled: 3 decisions in 2 rounds");
 });
 
@@ -557,7 +557,7 @@ test("answer asks only the open questions that have no answer yet", async (t) =>
   assert.deepEqual(s.answers().map((a) => a.answer), ["soups", "by price"]);
 });
 
-test("answer on a run that does not wait on fx-plan is a usage error that says what it waits on", async (t) => {
+test("answer on a run that waits on no question is a usage error that says where it stands", async (t) => {
   const s = planned(t);
   const none = await s.fx(nobody(), "answer", "1");
   assert.equal(none.code, 2);
@@ -566,14 +566,13 @@ test("answer on a run that does not wait on fx-plan is a usage error that says w
   await s.fx(nobody(), "answer", "1");
   await s.fx(nobody(), "run", "1");
   const atCut = await s.fx(nobody(), "answer", "1");
-  assert.equal(atCut.code, 2);
-  assert.match(atCut.err[0], /^fx: issue 1 does not wait on fx-plan: it waits on fx-cut\n/);
+  assert.equal(atCut.code, 0, "a run that waits on fx-cut's question is answered too");
 
   const { fx } = setup();
   await fx("run", "1", "--line", "bugfix", "--stub");
   const done = await fx("answer", "1");
   assert.equal(done.code, 2);
-  assert.match(done.err[0], /^fx: issue 1 does not wait on fx-plan: it waits on nothing\n/);
+  assert.match(done.err[0], /^fx: issue 1 waits on no question: it waits on nothing\n/);
   for (const args of [["answer"], ["status", "1", "--recommended"], ["run", "1", "--line", "bugfix", "--recommended"]]) {
     const r = await fx(...args);
     assert.equal(r.code, 2, `fx ${args.join(" ")}`);
@@ -585,10 +584,11 @@ test("run at a terminal asks the plan's questions there and goes on with the nex
   const s = planned(t);
   const person = fakePerson("", "by price");
   const r = await s.fx(tty(person), "run", "1", "--line", "planned");
-  assert.equal(r.code, 4);
-  assert.match(bare(r.out.at(-1)!), /^wait fx-cut on person: stop here \(in \d+s, \$0\.00\)$/);
-  assert.deepEqual(person.asked, planQuestions);
-  assert.deepEqual(person.closedAfter, [2]);
+  assert.equal(r.code, 3);
+  assert.match(bare(r.out.at(-1)!), /^halt fx-cut: fx-cut asked three times/);
+  const cutAsk = { station: "fx-cut", question: "stop here" };
+  assert.deepEqual(person.asked, [...planQuestions, cutAsk, cutAsk]);
+  assert.deepEqual(person.closedAfter, [2, 3, 4]);
   assert.deepEqual(s.answers().map((a) => [a.n, a.answer, a.by]), [[2, "all of them", "recommended"], [3, "by price", "person"]]);
   const seen = s.events().filter((e) => ["station.finished", "plan.answered", "halt.cleared"].includes(e.event)).map((e) => [e.event, e.station, e.status]);
   assert.deepEqual(seen, [
@@ -596,6 +596,10 @@ test("run at a terminal asks the plan's questions there and goes on with the nex
     ["plan.answered", undefined, undefined],
     ["halt.cleared", "fx-plan", undefined],
     ["station.finished", "fx-plan", "done"],
+    ["station.finished", "fx-cut", "ask"],
+    ["halt.cleared", "fx-cut", undefined],
+    ["station.finished", "fx-cut", "ask"],
+    ["halt.cleared", "fx-cut", undefined],
     ["station.finished", "fx-cut", "ask"],
   ]);
   assert.equal(s.events().findLast((e) => e.event === "station.finished" && e.station === "fx-plan")?.why, "settled: 3 decisions in 2 rounds");
@@ -687,4 +691,161 @@ echo '{"type":"result"}'
   }
   const at = seen.indexOf("claude warning on stderr");
   assert.match(seen[at + 1], / working \d/);
+});
+
+function answeredClaude(dir: string, always = false): string {
+  const bin = join(dir, "answered-claude.mjs");
+  writeFileSync(bin, `#!/usr/bin/env node
+import { basename, dirname, join } from "node:path";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+const prompt = readFileSync(0, "utf8");
+const path = prompt.match(/\`([^\`]+\\.outcome\\.json)\`/)[1];
+const station = basename(path).replace(".outcome.json", "");
+appendFileSync(join(dirname(path), "prompts.txt"), "=== " + station + "\\n" + prompt + "\\n");
+const answered = ${always ? "false" : 'prompt.includes("### A person answered your question")'};
+const outcome = station !== "fx-build" ? { station, status: "halt", why: "stop here" }
+  : answered ? { station, status: "done", why: "built", data: { noChange: true } } : { station, status: "ask", why: "which file? I would take src/b.ts" };
+writeFileSync(path, JSON.stringify(outcome));
+process.stdout.write(JSON.stringify({ type: "result" }));
+`);
+  chmodSync(bin, 0o755);
+  return bin;
+}
+
+function asking(t: { after: (f: () => void) => void }, always = false) {
+  const s = planned(t);
+  process.env.FX_CLAUDE_BIN = answeredClaude(scratch("fx-bin-"), always);
+  const runs = join(s.cwd, ".tmp", "factory", "runs");
+  const asked = () => readFileSync(join(runs, "1", "asked.md"), "utf8");
+  const prompts = () => readFileSync(join(runs, "1", "prompts.txt"), "utf8").split("=== ").filter(Boolean);
+  return { ...s, runs, asked, prompts };
+}
+
+const buildAsk = { station: "fx-build", phase: "1", question: "which file? I would take src/b.ts" };
+const block = (answer: string, by: string) => `### fx-build phase 1\nQuestion: which file? I would take src/b.ts\nAnswer: ${answer}\nBy: ${by}\n\n`;
+const PROPOSED = "Go on with the answer you proposed.";
+
+test("answer on a build phase's question asks it at the terminal, writes the typed answer to asked.md, logs station.answered and clears the wait", async (t) => {
+  const s = asking(t);
+  assert.equal((await s.fx(nobody(), "run", "1", "--line", "bugfix")).code, 4);
+  const person = fakePerson("  src/a.ts,\n not b ");
+  const r = await s.fx(tty(person), "answer", "1");
+  assert.deepEqual(r, { code: 0, out: ["issue 1: answer written; fx run goes on with fx-build phase 1"], err: [] });
+  assert.deepEqual(person.asked, [buildAsk]);
+  assert.deepEqual(person.closedAfter, [1]);
+  assert.equal(s.asked(), block("src/a.ts, not b", "person"));
+  const answered = s.events().filter((e) => e.event === "station.answered");
+  assert.deepEqual(answered.map(({ station, phase, by }) => ({ station, phase, by })), [{ station: "fx-build", phase: "1", by: "person" }]);
+  assert.ok(!JSON.stringify(answered).includes("src/a.ts"), "the answer's text is in asked.md, not the log");
+  assert.equal(s.events().at(-1)?.event, "halt.cleared");
+});
+
+test("answer to a station takes the proposed answer for an empty line, --recommended or an input that is not a terminal, and --say's text asking nobody", async (t) => {
+  const cases: [Terminal, string[], string, string][] = [
+    [tty(fakePerson("")), [], PROPOSED, "recommended"],
+    [tty(fakePerson("typed")), ["--recommended"], PROPOSED, "recommended"],
+    [tty(fakePerson("typed"), false, true), [], PROPOSED, "recommended"],
+    [tty(fakePerson("typed")), ["--say", "take src/c.ts"], "take src/c.ts", "person"],
+    [nobody(), ["--say", "take src/c.ts"], "take src/c.ts", "person"],
+  ];
+  for (const [terminal, flags, answer, by] of cases) {
+    const s = asking(t);
+    await s.fx(nobody(), "run", "1", "--line", "bugfix");
+    const r = await s.fx(terminal, "answer", "1", ...flags);
+    assert.equal(r.code, 0, r.err.join("\n"));
+    const asked = (terminal.person as ReturnType<typeof fakePerson>).asked;
+    assert.equal(asked.length, flags.length === 0 && terminal.stdin ? 1 : 0, `asked with ${flags.join(" ")}`);
+    assert.equal(s.asked(), block(answer, by));
+  }
+});
+
+test("answer's usage errors: --say on a plan's questions, --say with --recommended or empty, --say off answer, and a run that waits on nothing", async (t) => {
+  const p = planned(t);
+  await p.fx(nobody(), "run", "1", "--line", "planned");
+  const onPlan = await p.fx(nobody(), "answer", "1", "--say", "soups");
+  assert.equal(onPlan.code, 2);
+  assert.match(onPlan.err[0], /^fx: --say answers a station's one question: fx-plan has several\n/);
+  assert.equal(existsSync(join(p.cwd, ".tmp", "factory", "runs", "1", "answers.md")), false);
+
+  const s = asking(t);
+  await s.fx(nobody(), "run", "1", "--line", "bugfix");
+  for (const args of [["answer", "1", "--say", "x", "--recommended"], ["answer", "1", "--say", " "], ["status", "1", "--say", "x"], ["run", "1", "--say", "x"]]) {
+    const r = await s.fx(nobody(), ...args);
+    assert.equal(r.code, 2, `fx ${args.join(" ")}`);
+  }
+  assert.equal(existsSync(join(s.runs, "1", "asked.md")), false);
+  assert.match((await s.fx(nobody())).err.join("\n"), /fx answer <issue> \[--recommended\] \[--say <text>\]/);
+
+  const { fx } = setup();
+  await fx("run", "1", "--line", "bugfix", "--stub");
+  const done = await fx("answer", "1");
+  assert.equal(done.code, 2);
+  assert.match(done.err[0], /^fx: issue 1 waits on no question: it waits on nothing\n/);
+});
+
+test("a station's next prompt holds the person's answers to it and its phase, the latest last, and none given to another", async (t) => {
+  const s = asking(t);
+  await s.fx(nobody(), "run", "1", "--line", "bugfix");
+  writeFileSync(join(s.runs, "1", "asked.md"), "### fx-cut\nQuestion: scope?\nAnswer: all of it\nBy: person\n\n### fx-build phase 2\nQuestion: which test?\nAnswer: the cli one\nBy: person\n\n");
+  await s.fx(nobody(), "answer", "1", "--say", "take src/c.ts");
+  const r = await s.fx(nobody(), "run", "1");
+  assert.equal(r.code, 3, r.out.join("\n"));
+  const built = s.prompts().filter((p) => p.startsWith("fx-build"));
+  assert.equal(built.length, 2);
+  assert.ok(!built[0].includes("A person answered"));
+  assert.match(built[1], /### A person answered your question\n\nQuestion: which file\? I would take src\/b\.ts\nAnswer: take src\/c\.ts\n\nThis is a decision: build on it, and do not ask it again\./);
+  for (const other of ["scope?", "all of it", "which test?", "the cli one"]) assert.ok(!built[1].includes(other), other);
+  assert.equal(s.events().findLast((e) => e.event === "station.finished" && e.station === "fx-build")?.status, "done");
+});
+
+test("run at a terminal answers a build phase's question there and goes on to the phase's done in the same call", async (t) => {
+  const s = asking(t);
+  const person = fakePerson("take src/c.ts");
+  const r = await s.fx(tty(person), "run", "1", "--line", "bugfix");
+  assert.equal(r.code, 3, r.out.join("\n"));
+  assert.deepEqual(person.asked, [buildAsk]);
+  assert.equal(s.asked(), block("take src/c.ts", "person"));
+  const seen = s.events().filter((e) => ["station.finished", "station.answered", "halt.cleared"].includes(e.event)).map((e) => [e.event, e.station, e.phase, e.status]);
+  assert.deepEqual(seen.slice(0, 4), [
+    ["station.finished", "fx-build", "1", "ask"],
+    ["station.answered", "fx-build", "1", undefined],
+    ["halt.cleared", "fx-build", undefined, undefined],
+    ["station.finished", "fx-build", "1", "done"],
+  ]);
+});
+
+test("run not at a terminal stops at a station's question with exit 4, its last line naming fx answer", async (t) => {
+  const s = asking(t);
+  const r = await s.fx(tty(fakePerson(), false, true), "run", "1", "--line", "bugfix");
+  assert.equal(r.code, 4);
+  assert.match(bare(r.out.at(-1)!), /^wait fx-build on person: which file\? I would take src\/b\.ts; fx answer 1 answers it \(in \d+s, \$0\.00\)$/);
+});
+
+test("a station that asks a third time in one run is not asked again: the run halts, and fx resume lets it try once more", async (t) => {
+  const s = asking(t, true);
+  const person = fakePerson("a", "b", "c");
+  const r = await s.fx(tty(person), "run", "1", "--line", "bugfix");
+  assert.equal(r.code, 3);
+  assert.equal(person.asked.length, 2);
+  const needs = "settle it by hand in the work order and start the run anew, or fx resume to let it try once more";
+  assert.match(bare(r.out.at(-1)!), new RegExp(`^halt fx-build: fx-build asked three times — needs: ${needs.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\(in`));
+  assert.equal((await s.fx(nobody(), "answer", "1")).code, 2);
+  await s.fx(nobody(), "resume", "1");
+  const again = await s.fx(tty(person), "run", "1");
+  assert.equal(again.code, 3);
+  assert.equal(person.asked.length, 2);
+  assert.equal(s.events().filter((e) => e.event === "station.finished" && e.status === "ask").length, 4);
+});
+
+test("status on a run that waits on a station shows its question under the rows and that fx answer answers it", async (t) => {
+  const s = asking(t);
+  await s.fx(nobody(), "run", "1", "--line", "bugfix");
+  const out = (await s.fx(nobody(), "status", "1")).out;
+  assert.deepEqual(out.slice(-4), [
+    "  question from fx-build phase 1:",
+    "    which file? I would take src/b.ts",
+    "  fx answer 1 answers it",
+    "next: wait fx-build on person: which file? I would take src/b.ts",
+  ]);
+  assert.ok(out.findIndex((l) => l.startsWith("  question from")) > out.findIndex((l) => /^ {2}fx-release/.test(l)));
 });
