@@ -1,14 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { logPath, readEvents } from "../src/log.ts";
 import { workPath } from "../src/order.ts";
 import type { StationJob, StationResult } from "../src/ports/claude.ts";
 import { exec } from "../src/ports/exec.ts";
 import { realGit } from "../src/ports/git.ts";
-import { realGitHub } from "../src/ports/github.ts";
+import { realGitHub, type GitHub } from "../src/ports/github.ts";
 import { parseProfile } from "../src/profile.ts";
 import { resume, run, runOneStation } from "../src/run.ts";
 import { writeWork } from "../src/work.ts";
@@ -246,4 +246,45 @@ test("an evidence command that cleans ignored files does not stop the release or
   const [pr] = gh.prs();
   assert.equal(pr.title, "one");
   for (const part of ["## What it does", "## The gate", "## Change impact\n\n- build.txt", "## The run"]) assert.ok(pr.body.includes(part), part);
+});
+
+test("in a fork the issue is read from the repository of the issues and the pull request is opened in the fork, against its default branch", async () => {
+  const { origin, cwd } = setup();
+  rmSync(workPath(cwd, "5"));
+  const asked: unknown[][] = [];
+  const github: GitHub = {
+    issue: async (...a) => { asked.push(["issue", ...a.slice(1)]); return { title: "The clock drifts", body: "By a minute." }; },
+    pullRequestOf: async (...a) => { asked.push(["pullRequestOf", ...a.slice(1)]); return undefined; },
+    openPullRequest: async (_cwd, pr, repo) => { asked.push(["openPullRequest", pr.base, pr.head, pr.body.split("\n")[0], repo]); return { number: 4, url: "https://github.com/me/clinic/pull/4" }; },
+    updatePullRequest: async () => { throw new Error("no update expected"); },
+    postComment: async () => { throw new Error("no comment expected"); },
+    updateComment: async () => { throw new Error("no comment expected"); },
+  };
+  const profile = parseProfile({ name: "t", defaultBranch: "main", gate: { phase: ["true"], whole: ["true"] }, issues: "acme/clinic",
+    models: { "fx-build": "b", "fx-converge": "r" }, converge: { rounds: 1 } });
+  const o = { ...options(cwd), profile, github, git: { ...realGit, originRepo: async () => "me/clinic" } };
+  assert.deepEqual(await run(o), { kind: "done" });
+  assert.deepEqual(asked, [
+    ["issue", 5, "acme/clinic"],
+    ["pullRequestOf", "fx/5", "me/clinic"],
+    ["openPullRequest", "main", "fx/5", "Refs acme/clinic#5", "me/clinic"],
+  ]);
+  assert.equal(remoteHead(origin), git(cwd, "rev-parse", "HEAD"));
+});
+
+test("a run whose branch holds no change against where it started halts before the push and opens no pull request", async (t) => {
+  const gh = pullRequestGh(t);
+  const { origin, cwd } = setup();
+  const nothing = async (job: StationJob): Promise<StationResult> => {
+    if (job.station === "fx-converge") writeFileSync(/Write the findings to `([^`]+)`/.exec(job.prompt)![1], "[]");
+    const data = job.station === "fx-build" ? { data: { noChange: true } } : {};
+    writeFileSync(job.outcomePath, JSON.stringify({ station: job.station, status: "done", why: "the clock already keeps time", ...data }));
+    return { exitCode: 0, seconds: 1 };
+  };
+  const d = await run({ ...options(cwd), runner: nothing });
+  assert.equal(d.kind, "halt");
+  assert.equal(release(cwd).why, "nothing to release: no phase changed anything");
+  assert.deepEqual(release(cwd).data, { needs: "close the issue if it is already fixed, or change the work order and start the run anew" });
+  assert.equal(remoteHead(origin), "");
+  assert.deepEqual(gh.calls(), []);
 });

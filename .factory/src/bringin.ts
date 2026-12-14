@@ -9,8 +9,9 @@ type On = { git: Git; cwd: string; profile: Profile; log: Log };
 
 export async function bringIn(o: On, at: Pick<Where, "branch" | "base">): Promise<BroughtIn> {
   const remote = `origin/${o.profile.defaultBranch}`;
-  if (!(await o.git.fetch(o.cwd, o.profile.defaultBranch)) || !(await o.git.hasRef(o.cwd, remote))) {
-    return { ok: false, why: "the default branch could not be fetched" };
+  let why = "the default branch could not be fetched";
+  if (!(await o.git.fetch(o.cwd, o.profile.defaultBranch, { stopped: (text) => (why = text) })) || !(await o.git.hasRef(o.cwd, remote))) {
+    return { ok: false, why };
   }
   const oldHead = await o.git.head(o.cwd);
   if (await o.git.isAncestor(o.cwd, remote, "HEAD")) return { ok: true, moved: "nothing", head: oldHead };

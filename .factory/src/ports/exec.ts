@@ -28,10 +28,9 @@ export function spawnAndCollect(bin: string, args: string[], cwd: string, timeou
   const child = spawn(bin, args, { cwd, env, stdio: [input === undefined ? "ignore" : "pipe", "pipe", apart ? "pipe" : "inherit"], detached: true });
   child.stdin?.on("error", () => {});
   child.stdin?.end(input);
-  running.add(child.pid!);
-  stopOnSignals();
+  const release = trackGroup(child.pid!);
   const finish = (exitCode: number) => {
-    running.delete(child.pid!);
+    release();
     // Whatever the command started and left holding the pipe must not keep this process alive.
     child.stdout.destroy();
     child.stderr?.destroy();
@@ -71,6 +70,12 @@ export function spawnAndCollect(bin: string, args: string[], cwd: string, timeou
 const running = new Set<number>();
 let handling = false;
 
+export function trackGroup(pid: number): () => void {
+  running.add(pid);
+  stopOnSignals();
+  return () => void running.delete(pid);
+}
+
 /** Once: on SIGINT or SIGTERM every group still running is killed and fx exits, 130 or 143. */
 function stopOnSignals(): void {
   if (handling) return;
@@ -83,7 +88,7 @@ function stopOnSignals(): void {
   }
 }
 
-function killGroup(pid: number): void {
+export function killGroup(pid: number): void {
   try {
     process.kill(-pid, "SIGKILL");
   } catch {}

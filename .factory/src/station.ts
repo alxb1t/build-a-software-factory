@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { accept, checksFor } from "./accept.ts";
+import { accept, checksFor, noChangeChecks } from "./accept.ts";
 import { acceptedChange } from "./change.ts";
 import { startedFrom } from "./before.ts";
 import type { Where } from "./branch.ts";
@@ -15,8 +15,10 @@ import { logPath, type Log } from "./log.ts";
 import { PHASED, type Outcome } from "./next.ts";
 import { currentWork } from "./order.ts";
 import { changed, CHANGED, changedNeeds } from "./plan.ts";
+import { PLAN, planChecks, planInput, planRound, settle } from "./planning.ts";
 import { readOutcome } from "./outcome.ts";
 import { release, RELEASE } from "./release.ts";
+import { restore } from "./restore.ts";
 import { CONVERGE } from "./review.ts";
 import { phaseGate } from "./step.ts";
 import { finishTick, tickPhase } from "./tick.ts";
@@ -45,33 +47,39 @@ export async function runStation(o: RunOptions, log: Log, call: Call): Promise<O
   }
   const work = currentWork(o.cwd, o.issue, o.profile.spec.dir);
   const phase = call.phase === undefined ? undefined : work?.phases.find((p) => p.id === call.phase);
-  const checks = !o.checks ? [] : name === CUT ? cutChecks(o.profile) : checksFor(name, o.profile, phase, acceptedChange(o.cwd, o.issue) !== undefined);
-  const before = checks.length > 0 ? startedFrom(logPath(o.cwd, o.issue), name, call.phase) ?? await o.git.head(o.cwd) : "";
+  const checks = !o.checks ? [] : name === CUT ? cutChecks(o.profile) : name === PLAN ? planChecks : checksFor(name, o.profile, phase, acceptedChange(o.cwd, o.issue) !== undefined);
+  const first = name === PLAN ? undefined : startedFrom(logPath(o.cwd, o.issue), name, call.phase);
+  const before = checks.length > 0 ? first ?? await o.git.head(o.cwd) : "";
   let rejected: string | undefined;
   let spent = false;
 
   for (let attempt = 1; ; attempt++) {
     const model = attempt > 1 && o.profile.models.escalate ? o.profile.models.escalate : call.model;
     log("station.started", { station: name, ...mark, attempt, model, ...(before ? { before } : {}) });
+    const round = name === PLAN ? planRound(o) : 0;
     let { outcome, result } = await once(o, call, { model, work, phase }, checks.map((c) => c.rule), rejected);
 
     const check = async () => {
       const gate = phaseGate(o);
       const after = await o.git.head(o.cwd);
-      const { failed, skipped, notes } = await accept(checks, { git: o.git, exec: o.exec, cwd: o.cwd, issue: o.issue, profile: o.profile, before, after, branch: call.at.branch, gate, phase, data: outcome.data });
-      log("station.checked", { ...tag, attempt, ok: failed.length === 0, failed, skipped, ...notes });
+      const noChange = name === PHASED && outcome.data?.noChange === true;
+      const { failed, skipped, notes } = await accept(noChange ? noChangeChecks : checks, { git: o.git, exec: o.exec, cwd: o.cwd, issue: o.issue, profile: o.profile, before, after, branch: call.at.branch, gate, phase, data: outcome.data });
+      log("station.checked", { ...tag, attempt, ok: failed.length === 0, failed, skipped, ...notes, ...(noChange ? { noChange } : {}) });
       if (name === CUT && failed.length === 0) log("cut.accepted", { change: outcome.data?.change, phases: notes.phases });
       return failed;
     };
     if (name === SIMPLIFY && checks.length > 0) outcome = await keepOrDrop(o, log, call.at.branch, before, outcome, outcome.status === "done" ? await check() : []);
-    else if (outcome.status === "done" && checks.length > 0) {
+    else if ((outcome.status === "done" || (name === PLAN && outcome.status === "ask")) && checks.length > 0) {
       const failed = await check();
       if (failed.length > 0) {
         rejected = failed.map((f) => `${f.check}: ${f.why}`).join("\n");
+        if (name === PLAN) await restore(o.git, o.cwd, call.at.branch, before);
         log("station.rejected", { ...tag, attempt, why: rejected, ...result });
         if (attempt < o.profile.attempts) continue;
         outcome = { station: name, status: "halt", why: rejected.replaceAll("\n", "; "), data: { needs: "fix the cause, then fx resume" } };
         spent = true;
+      } else if (name === PLAN) {
+        outcome = settle(o, log, round);
       } else if (name === PHASED && call.phase !== undefined) {
         const why = await tickPhase(o, log, call.phase);
         if (why !== undefined) outcome = { station: name, status: "halt", why, data: { needs: "fix the cause, then fx resume" } };
@@ -96,7 +104,7 @@ async function once(o: RunOptions, call: Call, given: { model: string | undefine
   try {
     const prompt = buildInput({
       prose: existsSync(prosePath) ? readFileSync(prosePath, "utf8") : "", issue: o.issue, line: o.line, station: name,
-      phase: given.phase, work: given.work, ...call.at, ...(name === CUT ? { cut: cutInput(o) } : {}), gate: o.profile.gate.phase, rules, repoRules: o.profile.rules, rejected, outcomePath,
+      phase: given.phase, work: given.work, ...call.at, ...(name === CUT ? { cut: cutInput(o) } : {}), ...(name === PLAN ? { plan: planInput(o) } : {}), gate: o.profile.gate.phase, rules, repoRules: o.profile.rules, rejected, outcomePath,
     });
     result = await o.runner({ station: name, prompt, model: given.model, cwd: o.cwd, outcomePath, tools: o.profile.tools });
     let outcome = readOutcome(outcomePath, name);

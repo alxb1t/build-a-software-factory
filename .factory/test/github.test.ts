@@ -119,3 +119,24 @@ test("every pull request and comment act throws with what a failing gh printed o
     await assert.rejects(act(), (e: Error) => e.message.includes("HTTP 422") && e.message.includes("Validation Failed"));
   }
 });
+
+test("given a repository, every method names it to gh: -R for issue and pr commands, repos/<owner>/<name>/ for the api", async (t) => {
+  const cwd = temp();
+  const ask = async (stdout: string, act: () => Promise<unknown>) => {
+    const calls = recordingGh(t, { stdout });
+    await act();
+    return calls()[0].args;
+  };
+  assert.deepEqual(await ask(JSON.stringify({ title: "T", body: "B" }), () => realGitHub.issue(cwd, 12, "acme/clinic")),
+    ["issue", "view", "12", "-R", "acme/clinic", "--json", "title,body"]);
+  assert.deepEqual(await ask("[]", () => realGitHub.pullRequestOf(cwd, "fx/12", "me/clinic")),
+    ["pr", "list", "-R", "me/clinic", "--head", "fx/12", "--state", "open", "--json", "number,url"]);
+  assert.deepEqual((await ask("https://github.com/me/clinic/pull/3\n", () => realGitHub.openPullRequest(cwd, { base: "dev", head: "fx/12", title: "t", body }, "me/clinic"))).slice(0, -1),
+    ["pr", "create", "-R", "me/clinic", "--base", "dev", "--head", "fx/12", "--title", "t", "--body-file"]);
+  assert.deepEqual((await ask("{}", () => realGitHub.updatePullRequest(cwd, 31, { title: "t", body }, "me/clinic"))).slice(0, 2),
+    ["api", "repos/me/clinic/pulls/31"]);
+  assert.deepEqual((await ask(JSON.stringify({ id: 1 }), () => realGitHub.postComment(cwd, 12, body, "me/clinic"))).slice(0, 2),
+    ["api", "repos/me/clinic/issues/12/comments"]);
+  assert.deepEqual((await ask("{}", () => realGitHub.updateComment(cwd, 4242, body, "me/clinic"))).slice(0, 2),
+    ["api", "repos/me/clinic/issues/comments/4242"]);
+});

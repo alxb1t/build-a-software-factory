@@ -1,5 +1,5 @@
 // What the script checks itself after a station: one small function a check, the list for each station as data.
-import { comments as commentLines } from "./comments.ts";
+import { addedComments } from "./comments.ts";
 import type { GateResult } from "./gate.ts";
 import type { Exec } from "./ports/exec.ts";
 import type { Git } from "./ports/git.ts";
@@ -37,7 +37,7 @@ const history: Check = {
 
 export const commit: Check = {
   name: "commit",
-  rule: "end on at least one new commit on top of where the branch stood; do not amend, rebase or reset what was there",
+  rule: "end on at least one new commit on top of where the branch stood, unless the phase needs no change and your outcome says so with data.noChange; do not amend, rebase or reset what was there",
   run: async (c) => {
     if (c.after === c.before) return "the station made no commit";
     return history.run(c);
@@ -65,9 +65,11 @@ export const attribution: Check = {
 
 const comments: Check = {
   name: "comments",
-  rule: "add no comment: a reason that matters goes into a test's name or the commit message",
+  rule: "add no comment: a reason that matters goes into a test's name or the commit message; a comment that is already there may be reworded or removed",
   run: async (c) => {
-    const found = commentLines(await c.git.added(c.cwd, c.before, c.after), c.profile.comments.allow).map((l) => `${l.path}:${l.line}`);
+    const added = await c.git.added(c.cwd, c.before, c.after);
+    const removed = await c.git.removed(c.cwd, c.before, c.after);
+    const found = addedComments(added, removed, c.profile.comments.allow).map((l) => `${l.path}:${l.line}`);
     if (found.length === 0) return undefined;
     return `the change adds a comment: ${found.slice(0, 5).join(", ")}${found.length > 5 ? ` and ${found.length - 5} more` : ""}`;
   },
@@ -98,6 +100,14 @@ const tasksKept: Check = {
     return (await c.git.changes(c.cwd, c.before, c.after)).some((f) => f.path === path) ? `the station changed ${path}` : undefined;
   },
 };
+
+const unmoved: Check = {
+  name: "no-change",
+  rule: "an outcome that says nothing changed ends on the commit it started from",
+  run: async (c) => (c.after === c.before ? undefined : "the outcome says nothing changed, but there is a new commit"),
+};
+
+export const noChangeChecks: Check[] = [unmoved, clean, branch];
 
 const gateWhenMoved: Check = { ...gate, needs: ["clean", "history"], run: async (c) => (c.after === c.before ? undefined : gate.run(c)) };
 

@@ -2,18 +2,21 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { answerPlan, notWaiting, openQuestions, waitsOnPlan } from "./answering.ts";
 import { checkIssue, checkLine, checkLogLine, UsageError } from "./check.ts";
 import { commentSink } from "./comment.ts";
 import { loadFacts } from "./facts.ts";
 import { interrupted, markerProblem } from "./interrupted.ts";
 import { runGate, type GateResult } from "./gate.ts";
-import { fileSink, logPath, readEvents, type Event, type Sink } from "./log.ts";
+import { fileSink, logPath, openLog, readEvents, type Event, type Sink } from "./log.ts";
 import { LINES } from "./lines.ts";
 import { next, PHASED, type Decision } from "./next.ts";
 import { claudeRunner, stubRunner } from "./ports/claude.ts";
 import { exec } from "./ports/exec.ts";
 import { realGitHub } from "./ports/github.ts";
 import { realGit } from "./ports/git.ts";
+import { terminalPerson, type Person } from "./ports/person.ts";
+import { reposOf } from "./repos.ts";
 import { loadProfile } from "./profile.ts";
 import { putTreeBack, resume, run, runOneStation, withLock } from "./run.ts";
 
@@ -22,9 +25,12 @@ const FACTORY_DIR = fileURLToPath(new URL("..", import.meta.url));
 const USAGE = `usage:
   fx next <issue> --line <line>                       print the decision, change nothing
   fx run <issue> --line <line> [--stub | --stub-halt <station>]   walk the line, on a clean tree
-      line feature: cuts the issue into a change and builds its phases; bugfix: builds the issue in one phase
+      line feature: cuts the issue into a change and builds its phases; planned: asks a person the open points
+      first, then goes on as feature; bugfix: builds the issue in one phase
   fx station <name> <issue> [--line <line>] [--phase <id>] [--stub]  run one station by hand
   fx status <issue>                                   where the run stands
+  fx answer <issue> [--recommended]                   answer the plan's open questions, Enter takes the recommended
+      answer; --recommended, or an input that is not a terminal, takes every recommended answer and asks nobody
   fx resume <issue>                                   clear a halt
   fx gate <tier> [--issue <issue>]                    run a tier of the profile's gate
   fx check                                            the factory's own tests
@@ -37,14 +43,18 @@ const USAGE = `usage:
 
 type Io = { out: (line: string) => void; err: (line: string) => void };
 
-const COMMANDS = ["next", "run", "station", "status", "resume", "gate", "check"];
+export type Terminal = { person: Person; stdin: boolean; stdout: boolean };
+
+const realTerminal = (): Terminal => ({ person: terminalPerson(), stdin: process.stdin.isTTY === true, stdout: process.stdout.isTTY === true });
+
+const COMMANDS = ["next", "run", "station", "status", "answer", "resume", "gate", "check"];
 
 /** The one exit-code table: a decision's kind or a station outcome's status. */
 const EXIT = { done: 0, station: 0, halt: 3, wait: 4, ask: 4, gateNotOk: 5 } as const;
 
-export async function main(argv: string[], io: Io = { out: console.log, err: console.error }): Promise<number> {
+export async function main(argv: string[], io: Io = { out: console.log, err: console.error }, terminal: Terminal = realTerminal()): Promise<number> {
   try {
-    return await dispatch(argv, io);
+    return await dispatch(argv, io, terminal);
   } catch (error) {
     if (error instanceof UsageError) return usage(io, error.message);
     io.err(`fx: ${(error as Error).message}`);
@@ -52,13 +62,13 @@ export async function main(argv: string[], io: Io = { out: console.log, err: con
   }
 }
 
-async function dispatch(argv: string[], io: Io): Promise<number> {
+async function dispatch(argv: string[], io: Io, terminal: Terminal): Promise<number> {
   let args;
   try {
     args = parseArgs({
       args: argv,
       allowPositionals: true,
-      options: { line: { type: "string" }, cwd: { type: "string" }, stub: { type: "boolean" }, issue: { type: "string" }, "stub-halt": { type: "string" }, phase: { type: "string" } },
+      options: { line: { type: "string" }, cwd: { type: "string" }, stub: { type: "boolean" }, issue: { type: "string" }, "stub-halt": { type: "string" }, phase: { type: "string" }, recommended: { type: "boolean" } },
     });
   } catch (error) {
     return usage(io, (error as Error).message);
@@ -75,6 +85,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
   if (command !== "check" && command !== "gate" && !issue) return usage(io, `${command} needs an issue`);
   if (command !== "gate" && args.values.issue !== undefined) return usage(io, "--issue is for gate only");
   if (command === "gate" && rest.length !== 1) return usage(io, "gate needs one tier");
+  if (args.values.recommended !== undefined && command !== "answer") return usage(io, "--recommended is for answer only");
   if (args.values.phase !== undefined && !(command === "station" && rest[0] === PHASED)) return usage(io, `--phase is for station ${PHASED} only`);
   if (issue) checkIssue(issue);
   const events = issue ? readEvents(logPath(cwd, issue)) : [];
@@ -87,6 +98,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
   const line = args.values.line ?? startedOn;
   const name = rest[0];
   if (command === "gate" && issue && !startedOn) return usage(io, `issue ${issue} has no run`);
+  if (command === "answer" && !startedOn) return usage(io, `issue ${issue} has no run`);
   if (command === "next" && !line) {
     io.out(`no run: fx run ${issue} --line <line> starts it`);
     return 0;
@@ -102,7 +114,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
   const stub = args.values.stub || args.values["stub-halt"] !== undefined;
   const runner = stub ? stubRunner({ haltAt: args.values["stub-halt"] }) : claudeRunner(process.env, profile.stationTimeoutMinutes * 60);
 
-  const comment = !stub && issue ? commentSink({ cwd, issue, profile, github: realGitHub }) : undefined;
+  const comment = !stub && issue ? commentSink({ cwd, issue, profile, github: realGitHub, repos: await reposOf({ git: realGit, cwd, profile }) }) : undefined;
   const sinks = comment ? [comment] : [];
 
   switch (command) {
@@ -112,7 +124,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
       return EXIT[decision.kind];
     }
     case "run": {
-      const decision = await run({ issue, line, profile, runner, sinks: [progress(io), ...sinks], clock, cwd, github: realGitHub, git: realGit, exec, checks: !stub }).finally(() => comment?.flush());
+      const decision = await run({ issue, line, profile, runner, sinks: [progress(io), ...sinks], clock, cwd, github: realGitHub, git: realGit, exec, checks: !stub, person: terminal.stdin && terminal.stdout ? terminal.person : undefined }).finally(() => comment?.flush());
       io.out(show(decision));
       return EXIT[decision.kind];
     }
@@ -131,6 +143,14 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
       if (interrupted(cwd, issue)) io.out(markerProblem(cwd, issue) ?? "an interrupted proof left the tree changed: fx run puts it back");
       for (const text of status(cwd, issue, events, profile.models)) io.out(text);
       return 0;
+    case "answer": {
+      const decision = next(loadFacts(cwd, issue, line!, events, profile.spec.dir), profile.models);
+      if (!waitsOnPlan(decision)) return usage(io, notWaiting(issue, decision));
+      const person = args.values.recommended || !terminal.stdin ? undefined : terminal.person;
+      const log = openLog({ issue, line: line!, clock, sinks: [fileSink(logPath(cwd, issue))] });
+      io.out(await withLock({ issue, cwd }, () => answerPlan({ cwd, issue, profile, person }, log)));
+      return 0;
+    }
     case "resume":
       await putTreeBack({ issue, cwd, clock, git: realGit });
       resume({ issue, cwd, clock });
@@ -184,7 +204,9 @@ function status(cwd: string, issue: string, events: Event[], models: Record<stri
     station === PHASED && facts.phases.length > 0
       ? facts.phases.map((p) => row(`${station} ${p.id}`, facts.history.findLast((o) => o.station === station && o.phase === p.id)))
       : [row(station, facts.history.findLast((o) => o.station === station))]);
-  return [`issue ${issue} on line ${line}`, ...rows, `next: ${show(next(facts, models))}`];
+  const decision = next(facts, models);
+  const open = waitsOnPlan(decision) ? ["  open questions:", ...openQuestions(cwd, issue).flatMap((q) => [`    Q${q.n} ${q.question}`, `       Recommended: ${q.recommended}`])] : [];
+  return [`issue ${issue} on line ${line}`, ...rows, ...open, `next: ${show(decision)}`];
 }
 
 /** A sink that prints each finished station as the run goes. */

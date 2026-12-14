@@ -1,9 +1,9 @@
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { added, changes, currentBranch, hasRef, head, isAncestor, isClean, mergeBase, mergeIn, messagesSince, push, rebaseOnto, isPushed, switchTo, topLevel } from "../src/ports/git.ts";
+import { delimiter, join } from "node:path";
+import { added, changes, removed, currentBranch, fetch, githubRepo, hasRef, head, isAncestor, isClean, mergeBase, mergeIn, messagesSince, originRepo, push, rebaseOnto, isPushed, switchTo, topLevel } from "../src/ports/git.ts";
 import { scratch } from "./scratch.ts";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -197,6 +197,25 @@ test("added skips a binary file and a deleted one, and reads a path git would qu
   assert.deepEqual(await added(dir, before, await head(dir)), [{ path: "naïve \"q\".py", line: 1, text: "# hi" }]);
 });
 
+test("removed is every line the change removed, with its file and its line number in the old file, a deleted file's among them", async () => {
+  const dir = repo();
+  writeFileSync(join(dir, "a.txt"), "one\ntwo\nthree\nfour\n");
+  writeFileSync(join(dir, "gone.py"), "# bye\n");
+  git(dir, "add", ".");
+  git(dir, "commit", "-qm", "second");
+  const before = await head(dir);
+  writeFileSync(join(dir, "a.txt"), "one\nnew two\nthree\n");
+  writeFileSync(join(dir, "new.ts"), "// x\n");
+  git(dir, "rm", "-q", "gone.py");
+  git(dir, "add", ".");
+  git(dir, "commit", "-qm", "third");
+  assert.deepEqual(await removed(dir, before, await head(dir)), [
+    { path: "a.txt", line: 2, text: "two" },
+    { path: "a.txt", line: 4, text: "four" },
+    { path: "gone.py", line: 1, text: "# bye" },
+  ]);
+});
+
 function commit(dir: string, file: string, text: string): string {
   writeFileSync(join(dir, file), text);
   git(dir, "add", file);
@@ -325,4 +344,104 @@ test("a rebase somebody else left stopped is not aborted", async () => {
   assert.throws(() => git(dir, "rebase", "-q", "-x", "false", "main"));
   await assert.rejects(rebaseOnto(dir, "main"), /git rebase failed/);
   assert.equal(await currentBranch(dir), "");
+});
+
+test("githubRepo reads owner/name from every GitHub form of a remote url, with or without .git and a trailing slash", () => {
+  for (const url of [
+    "https://github.com/acme/clinic", "https://github.com/acme/clinic.git", "https://github.com/acme/clinic/", "https://github.com/acme/clinic.git/",
+    "git@github.com:acme/clinic.git", "git@github.com:acme/clinic", "git@github.com:acme/clinic.git/",
+    "ssh://git@github.com/acme/clinic.git", "ssh://git@github.com/acme/clinic", "ssh://git@github.com/acme/clinic/",
+  ]) assert.equal(githubRepo(url), "acme/clinic", url);
+  assert.equal(githubRepo("https://github.com/my-org/my.repo_1.git\n"), "my-org/my.repo_1");
+});
+
+test("githubRepo is nothing for a url that is not a GitHub repository", () => {
+  for (const url of ["", "/tmp/origin", "https://gitlab.com/acme/clinic.git", "https://github.com/acme", "https://github.com/acme/clinic/tree/main",
+    "git@gitlab.com:acme/clinic.git", "http://github.com.evil/acme/clinic", "file:///github.com/acme/clinic"]) {
+    assert.equal(githubRepo(url), undefined, url);
+  }
+});
+
+test("originRepo is the repository origin points at, and nothing without a GitHub origin", async () => {
+  const dir = repo();
+  assert.equal(await originRepo(dir), undefined);
+  git(dir, "remote", "add", "origin", "/tmp/somewhere");
+  assert.equal(await originRepo(dir), undefined);
+  git(dir, "remote", "set-url", "origin", "git@github.com:acme/clinic.git");
+  assert.equal(await originRepo(dir), "acme/clinic");
+  assert.equal(await originRepo(scratch("fx-git-none-")), undefined);
+});
+
+function hangingGit(t: TestContext): { dir: string; pid: () => number } {
+  const bin = scratch("fx-hanging-git-");
+  writeFileSync(join(bin, "git"), `#!/bin/sh\necho $$ > "${join(bin, "pid")}"\nsleep 5\n`);
+  chmodSync(join(bin, "git"), 0o755);
+  const path = process.env.PATH;
+  process.env.PATH = `${bin}${delimiter}${path}`;
+  t.after(() => { process.env.PATH = path; });
+  return { dir: bin, pid: () => Number(readFileSync(join(bin, "pid"), "utf8")) };
+}
+
+async function gone(pid: number): Promise<boolean> {
+  for (let i = 0; i < 100; i++) {
+    try {
+      process.kill(pid, 0);
+    } catch {
+      return true;
+    }
+    await new Promise((done) => setTimeout(done, 10));
+  }
+  return false;
+}
+
+test("a fetch that hangs is killed at its time limit, is false like a failing one, and says which limit", async (t) => {
+  const hanging = hangingGit(t);
+  const said: string[] = [];
+  const started = performance.now();
+  assert.equal(await fetch(hanging.dir, "main", { limitMs: 500, stopped: (why) => said.push(why) }), false);
+  assert.ok(performance.now() - started < 4000, "it did not wait for the child's own child, which holds the pipes");
+  assert.deepEqual(said, ["git fetch was stopped after 0.5 seconds"]);
+  assert.equal(await gone(hanging.pid()), true);
+});
+
+test("a push that hangs is killed at its time limit and throws naming it", async (t) => {
+  const hanging = hangingGit(t);
+  const started = performance.now();
+  await assert.rejects(push(hanging.dir, "main", 500), { message: "git push was stopped after 0.5 seconds" });
+  assert.ok(performance.now() - started < 4000);
+  assert.equal(await gone(hanging.pid()), true);
+});
+
+test("githubRepo reads an https url that names a user", () => {
+  for (const url of ["https://user@github.com/acme/clinic", "https://user:token@github.com/acme/clinic.git"]) {
+    assert.equal(githubRepo(url), "acme/clinic", url);
+  }
+  assert.equal(githubRepo("https://github.com@evil.example/acme/clinic"), undefined);
+});
+
+function hangingTransport(t: TestContext): { dir: string; pid: () => number } {
+  const bin = scratch("fx-hanging-ssh-");
+  writeFileSync(join(bin, "ssh"), `#!/bin/sh\necho $$ > "${join(bin, "pid")}"\nexec sleep 30\n`);
+  chmodSync(join(bin, "ssh"), 0o755);
+  const before = process.env.GIT_SSH_COMMAND;
+  process.env.GIT_SSH_COMMAND = join(bin, "ssh");
+  t.after(() => {
+    if (before === undefined) delete process.env.GIT_SSH_COMMAND;
+    else process.env.GIT_SSH_COMMAND = before;
+  });
+  const dir = repo();
+  git(dir, "remote", "add", "origin", "ssh://example.invalid/acme/clinic.git");
+  return { dir, pid: () => Number(readFileSync(join(bin, "pid"), "utf8")) };
+}
+
+test("a fetch stopped at its time limit leaves no transport process behind", async (t) => {
+  const hanging = hangingTransport(t);
+  assert.equal(await fetch(hanging.dir, "main", { limitMs: 1000 }), false);
+  assert.equal(await gone(hanging.pid()), true);
+});
+
+test("a push stopped at its time limit leaves no transport process behind", async (t) => {
+  const hanging = hangingTransport(t);
+  await assert.rejects(push(hanging.dir, "main", 1000), { message: "git push was stopped after 1 seconds" });
+  assert.equal(await gone(hanging.pid()), true);
 });

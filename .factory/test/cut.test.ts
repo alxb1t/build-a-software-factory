@@ -4,8 +4,10 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { UsageError } from "../src/check.ts";
+import { cutInput } from "../src/cut.ts";
 import { logPath, readEvents, type Event } from "../src/log.ts";
 import { workPath } from "../src/order.ts";
+import { planPath } from "../src/planning.ts";
 import { writeWork } from "../src/work.ts";
 import type { StationJob, StationRunner } from "../src/ports/claude.ts";
 import { exec } from "../src/ports/exec.ts";
@@ -17,6 +19,7 @@ import { noPullRequests, withOrigin } from "./fake-gh.ts";
 import { scratch } from "./scratch.ts";
 
 const DIR = "openspec/changes";
+const PLAN = "# Plan: Filter the menu\n\n## Facts\n\n- the menu is one list, in src/menu.ts\n\n## Decisions\n\n- D1 Chips or a select: chips (from the issue)\n- D2 Empty category: every dish (recommended)\n\n## Open\n";
 const ID = "menu-filter";
 const tasks = "## 1. The filter's logic\n- [ ] 1.1 A failing test\n- [ ] 1.2 The filter\n\n## 2. The chips\nproof: none\n- [ ] 2.1 The chips\n";
 
@@ -56,12 +59,15 @@ function cut(cwd: string, c: Cut = {}): string {
 
 const github: GitHub = { ...noPullRequests, issue: async () => ({ title: "Filter the menu", body: "Guests want one category." }) };
 
-function setup(cuts: Cut[], spec: Record<string, unknown> = {}, more: Record<string, unknown> = {}) {
+function setup(cuts: Cut[], spec: Record<string, unknown> = {}, more: Record<string, unknown> = {}, line = "feature") {
   const cwd = repo();
   const jobs: StationJob[] = [];
   const runner: StationRunner = async (job) => {
     jobs.push(job);
-    if (job.station === "fx-cut") {
+    if (job.station === "fx-plan") {
+      writeFileSync(planPath(cwd, "7"), PLAN);
+      writeFileSync(job.outcomePath, JSON.stringify({ station: "fx-plan", status: "done" }));
+    } else if (job.station === "fx-cut") {
       const n = jobs.filter((j) => j.station === "fx-cut").length;
       const change = cut(cwd, cuts[Math.min(n, cuts.length) - 1]);
       writeFileSync(job.outcomePath, JSON.stringify({ station: "fx-cut", status: "done", data: { change } }));
@@ -69,7 +75,7 @@ function setup(cuts: Cut[], spec: Record<string, unknown> = {}, more: Record<str
     return { exitCode: 0, seconds: 1 };
   };
   const profile = parseProfile({ name: "t", defaultBranch: "main", gate: { phase: ["true"], whole: ["true"] }, models: { "fx-cut": "opus", "fx-build": "sonnet" }, spec: { dir: DIR, ...spec }, ...more });
-  const go = () => run({ issue: "7", line: "feature", profile, runner, sinks: [], clock: fakeClock(), cwd, github, git: realGit, exec, checks: true });
+  const go = () => run({ issue: "7", line, profile, runner, sinks: [], clock: fakeClock(), cwd, github, git: realGit, exec, checks: true });
   const events = () => readEvents(logPath(cwd, "7"));
   return { cwd, jobs, go, events };
 }
@@ -189,7 +195,7 @@ for (const dir of [`${DIR}/`, `./${DIR}`, `./${DIR}//`]) {
 }
 
 const HELD = "### What each phase will be held to";
-const COMMENTS_RULE = "add no comment: a reason that matters goes into a test's name or the commit message";
+const COMMENTS_RULE = "add no comment: a reason that matters goes into a test's name or the commit message; a comment that is already there may be reworded or removed";
 
 test("the cut is told the rules fx-build's phases are held to, the comments rule among them, and that no task may ask to break one", async () => {
   const { jobs, go } = setup([{}]);
@@ -213,4 +219,36 @@ test("the build's input gains no held-to section and keeps its own rules", async
   assert.equal(jobs[1].station, "fx-build");
   assert.ok(!jobs[1].prompt.includes(HELD));
   assert.match(jobs[1].prompt, /### Rules the script holds the result to\n\n[^#]*- add no comment: /);
+});
+
+const SETTLED = "### The plan a person settled";
+
+test("on a planned run the cut is given the settled plan's facts and decisions, and told the decisions hold over the issue", async () => {
+  const { jobs, go, events } = setup([{}], {}, { models: { "fx-plan": "opus", "fx-cut": "opus", "fx-build": "sonnet" } }, "planned");
+  await go();
+  assert.ok(events().some((e) => e.event === "plan.settled"));
+  const cutJob = jobs.find((j) => j.station === "fx-cut")!;
+  const section = cutJob.prompt.split(SETTLED)[1]?.split("\n\nThe change goes in")[0] ?? "";
+  assert.equal(section, [
+    "",
+    "",
+    "Facts:",
+    "",
+    "- the menu is one list, in src/menu.ts",
+    "",
+    "Decisions:",
+    "",
+    "- D1 Chips or a select: chips (from the issue)",
+    "- D2 Empty category: every dish (recommended)",
+    "",
+    "Build what the decisions say; where a decision and the issue differ, the decision holds.",
+  ].join("\n"));
+});
+
+test("on a feature run the cut's input holds no plan, even when a plan file lies in the run's folder", async () => {
+  const { cwd, jobs, go } = setup([{}]);
+  write(planPath(cwd, "7"), PLAN);
+  await go();
+  assert.ok(!jobs[0].prompt.includes(SETTLED));
+  assert.deepEqual(Object.keys(cutInput({ cwd, issue: "7", profile: parseProfile({ name: "t", defaultBranch: "main", gate: { phase: ["true"], whole: ["true"] } }) })), ["brief", "dir", "held"]);
 });

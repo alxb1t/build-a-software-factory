@@ -23,6 +23,7 @@ The input below names the phase, the work order it belongs to, the branch you ar
 Write the outcome file the input names.
 
 - `done`: the phase is built and committed. `why`: one line on what you built.
+- `done` with `data.noChange: true`: the phase truly needs nothing, as when the fault is already fixed or the code already does it; make no commit and leave the tree clean. `why`: one line on what you looked at and why nothing needs changing. Never a way around a phase that is hard.
 - `halt`: you could not build it. `why`: what stopped you. `data.needs`: what a person must do.
 - `ask`: a decision is needed. `why`: the question, and the answer you would give.
 

@@ -259,3 +259,11 @@ test("evidence is a list of at most 5 entries", () => {
   assert.equal(parseProfile({ ...valid, evidence: entries(5) }).evidence!.length, 5);
   for (const bad of [entries(6), {}, "true", null]) assert.throws(() => parseProfile({ ...valid, evidence: bad }), /evidence must be a list of at most 5/, JSON.stringify(bad));
 });
+
+test("issues names the repository of the issues as owner/name, and is absent by default", () => {
+  assert.equal(parseProfile(valid).issues, undefined);
+  assert.equal(parseProfile({ ...valid, issues: "acme/clinic" }).issues, "acme/clinic");
+  for (const bad of ["acme", "acme/clinic/x", "https://github.com/acme/clinic", "/clinic", "acme/", "", 7, ["acme/clinic"]]) {
+    assert.throws(() => parseProfile({ ...valid, issues: bad }), /^Error: profile: issues must be a repository as owner\/name/, JSON.stringify(bad));
+  }
+});

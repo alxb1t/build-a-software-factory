@@ -4,7 +4,9 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, cpSync, existsSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { main, show } from "../src/cli.ts";
+import { readAnswers } from "../src/answers.ts";
+import { main, show, type Terminal } from "../src/cli.ts";
+import type { Ask, Person } from "../src/ports/person.ts";
 import { workPath } from "../src/order.ts";
 import { writeWork } from "../src/work.ts";
 import { fakeGhOnPath } from "./fake-gh.ts";
@@ -437,4 +439,177 @@ test("next on an issue with no run and no line prints one line, reads nothing el
   const { cwd, fx } = setup();
   assert.deepEqual(await fx("next", "1"), { code: 0, out: ["no run: fx run 1 --line <line> starts it"], err: [] });
   assert.equal(existsSync(join(cwd, ".tmp")), false);
+});
+
+const planQuestions = [
+  { id: 2, question: "Which category is the default?", recommended: "all of them", why: "nobody misses a dish" },
+  { id: 3, question: "Which order?", recommended: "by name", why: "guests scan names" },
+];
+
+function planningClaude(dir: string): string {
+  const bin = join(dir, "planning-claude.mjs");
+  const asking = `# Plan: Filter\n\n## Facts\n\n- the menu is in src/menu.ts\n\n## Decisions\n\n- D1 Chips: one row (from the issue)\n\n## Open\n\n${planQuestions.map((q) => `### Q${q.id} ${q.question}\nRecommended: ${q.recommended}\nWhy: ${q.why}\n`).join("\n")}`;
+  const settled = "# Plan: Filter\n\n## Facts\n\n- the menu is in src/menu.ts\n\n## Decisions\n\n- D1 Chips: one row (from the issue)\n- D2 Default: all (SOURCE2)\n- D3 Order: by name (SOURCE3)\n\n## Open\n";
+  writeFileSync(bin, `#!/usr/bin/env node
+import { basename, dirname, join } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+const path = readFileSync(0, "utf8").match(/\`([^\`]+\\.outcome\\.json)\`/)[1];
+const station = basename(path).replace(".outcome.json", "");
+if (station === "fx-plan") {
+  const answers = join(dirname(path), "answers.md");
+  const source = (by) => (by === "person" ? "answered" : "recommended");
+  const settled = () => [...readFileSync(answers, "utf8").matchAll(/^### Q(\\d+) .*\\nAnswer: .*\\nBy: (\\w+)$/gm)].reduce((text, [, n, by]) => text.replace("SOURCE" + n, source(by)), ${JSON.stringify(settled)});
+  writeFileSync(join(dirname(path), "plan.md"), existsSync(answers) ? settled() : ${JSON.stringify(asking)});
+  writeFileSync(path, JSON.stringify({ station, status: "done", why: "read the issue" }));
+} else writeFileSync(path, JSON.stringify({ station, status: "ask", why: "stop here" }));
+process.stdout.write(JSON.stringify({ type: "result" }));
+`);
+  chmodSync(bin, 0o755);
+  return bin;
+}
+
+function fakePerson(...typed: string[]): Person & { asked: Ask[]; closedAfter: number[] } {
+  const asked: Ask[] = [];
+  const closedAfter: number[] = [];
+  return { asked, closedAfter, ask: async (q) => (asked.push(q), typed.shift() ?? ""), close: () => void closedAfter.push(asked.length) };
+}
+
+const tty = (person: Person, stdin = true, stdout = true): Terminal => ({ person, stdin, stdout });
+
+function planned(t: { after: (f: () => void) => void }) {
+  const cwd = repo();
+  const bin = planningClaude(scratch("fx-bin-"));
+  const before = process.env.FX_CLAUDE_BIN;
+  process.env.FX_CLAUDE_BIN = bin;
+  t.after(() => {
+    if (before === undefined) delete process.env.FX_CLAUDE_BIN;
+    else process.env.FX_CLAUDE_BIN = before;
+  });
+  const fx = async (terminal: Terminal, ...args: string[]) => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await main([...args, "--cwd", cwd], { out: (s) => out.push(s), err: (s) => err.push(s) }, terminal);
+    return { code, out, err };
+  };
+  const events = () => readFileSync(join(cwd, ".tmp", "factory", "runs", "1.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+  const answers = () => readAnswers(join(cwd, ".tmp", "factory", "runs", "1", "answers.md"));
+  return { cwd, fx, events, answers };
+}
+
+const nobody = () => tty(fakePerson(), false, false);
+
+test("run not at a terminal stops at the plan's questions with exit 4, its last line naming fx answer", async (t) => {
+  const s = planned(t);
+  for (const terminal of [nobody(), tty(fakePerson(), true, false), tty(fakePerson(), false, true)]) {
+    const r = await s.fx(terminal, "run", "1", "--line", "planned");
+    assert.equal(r.code, 4);
+    assert.match(r.out.at(-1)!, /^wait fx-plan on person: .*fx answer 1$/);
+    assert.deepEqual((terminal.person as ReturnType<typeof fakePerson>).asked, []);
+  }
+});
+
+test("answer asks each open question, writes what is typed and the recommended answer for an empty line, logs plan.answered and clears the wait", async (t) => {
+  const s = planned(t);
+  await s.fx(nobody(), "run", "1", "--line", "planned");
+  const person = fakePerson("  by price ", "");
+  const r = await s.fx(tty(person), "answer", "1");
+  assert.deepEqual(r, { code: 0, out: ["issue 1: 2 answers written; fx run goes on with round 2"], err: [] });
+  assert.deepEqual(person.asked, planQuestions);
+  assert.deepEqual(person.closedAfter, [2]);
+  assert.deepEqual(s.answers().map((a) => [a.n, a.answer, a.by]), [[2, "by price", "person"], [3, "by name", "recommended"]]);
+  const answered = s.events().filter((e) => e.event === "plan.answered");
+  assert.deepEqual(answered.map((e) => e.answers), [[{ id: 2, by: "person" }, { id: 3, by: "recommended" }]]);
+  assert.ok(!JSON.stringify(answered).includes("by price"), "the answer's text is in answers.md, not the log");
+  assert.deepEqual(s.events().at(-1)?.event, "halt.cleared");
+  const goes = await s.fx(nobody(), "run", "1");
+  assert.equal(goes.code, 4);
+  assert.match(goes.out.at(-1)!, /^wait fx-cut on person: stop here$/);
+  assert.equal(s.events().findLast((e) => e.event === "station.finished" && e.station === "fx-plan")?.why, "settled: 3 decisions in 2 rounds");
+});
+
+test("answer --recommended, or with an input that is not a terminal, asks nobody and takes every recommended answer", async (t) => {
+  for (const [terminal, flags] of [[tty(fakePerson("typed")), ["--recommended"]], [tty(fakePerson("typed"), false, true), []]] as const) {
+    const s = planned(t);
+    await s.fx(nobody(), "run", "1", "--line", "planned");
+    const r = await s.fx(terminal, "answer", "1", ...flags);
+    assert.equal(r.code, 0, r.err.join("\n"));
+    assert.equal(r.out.at(-1), "issue 1: 2 answers written; fx run goes on with round 2");
+    assert.deepEqual((terminal.person as ReturnType<typeof fakePerson>).asked, []);
+    assert.deepEqual(s.answers().map((a) => [a.n, a.answer, a.by]), [[2, "all of them", "recommended"], [3, "by name", "recommended"]]);
+  }
+});
+
+test("answer asks only the open questions that have no answer yet", async (t) => {
+  const s = planned(t);
+  await s.fx(nobody(), "run", "1", "--line", "planned");
+  writeFileSync(join(s.cwd, ".tmp", "factory", "runs", "1", "answers.md"), "### Q2 Which category is the default?\nAnswer: soups\nBy: person\n\n");
+  const person = fakePerson("by price");
+  const r = await s.fx(tty(person), "answer", "1");
+  assert.equal(r.out.at(-1), "issue 1: 1 answers written; fx run goes on with round 2");
+  assert.deepEqual(person.asked.map((q) => q.id), [3]);
+  assert.deepEqual(s.answers().map((a) => a.answer), ["soups", "by price"]);
+});
+
+test("answer on a run that does not wait on fx-plan is a usage error that says what it waits on", async (t) => {
+  const s = planned(t);
+  const none = await s.fx(nobody(), "answer", "1");
+  assert.equal(none.code, 2);
+  assert.match(none.err.join("\n"), /issue 1 has no run/);
+  await s.fx(nobody(), "run", "1", "--line", "planned");
+  await s.fx(nobody(), "answer", "1");
+  await s.fx(nobody(), "run", "1");
+  const atCut = await s.fx(nobody(), "answer", "1");
+  assert.equal(atCut.code, 2);
+  assert.match(atCut.err[0], /^fx: issue 1 does not wait on fx-plan: it waits on fx-cut\n/);
+
+  const { fx } = setup();
+  await fx("run", "1", "--line", "bugfix", "--stub");
+  const done = await fx("answer", "1");
+  assert.equal(done.code, 2);
+  assert.match(done.err[0], /^fx: issue 1 does not wait on fx-plan: it waits on nothing\n/);
+  for (const args of [["answer"], ["status", "1", "--recommended"], ["run", "1", "--line", "bugfix", "--recommended"]]) {
+    const r = await fx(...args);
+    assert.equal(r.code, 2, `fx ${args.join(" ")}`);
+  }
+  assert.match((await fx()).err.join("\n"), /fx answer <issue> \[--recommended\]/);
+});
+
+test("run at a terminal asks the plan's questions there and goes on with the next round in the same call", async (t) => {
+  const s = planned(t);
+  const person = fakePerson("", "by price");
+  const r = await s.fx(tty(person), "run", "1", "--line", "planned");
+  assert.equal(r.code, 4);
+  assert.equal(r.out.at(-1), "wait fx-cut on person: stop here");
+  assert.deepEqual(person.asked, planQuestions);
+  assert.deepEqual(person.closedAfter, [2]);
+  assert.deepEqual(s.answers().map((a) => [a.n, a.answer, a.by]), [[2, "all of them", "recommended"], [3, "by price", "person"]]);
+  const seen = s.events().filter((e) => ["station.finished", "plan.answered", "halt.cleared"].includes(e.event)).map((e) => [e.event, e.station, e.status]);
+  assert.deepEqual(seen, [
+    ["station.finished", "fx-plan", "ask"],
+    ["plan.answered", undefined, undefined],
+    ["halt.cleared", "fx-plan", undefined],
+    ["station.finished", "fx-plan", "done"],
+    ["station.finished", "fx-cut", "ask"],
+  ]);
+  assert.equal(s.events().findLast((e) => e.event === "station.finished" && e.station === "fx-plan")?.why, "settled: 3 decisions in 2 rounds");
+});
+
+test("status on a run that waits on fx-plan lists the open questions under its rows, each with its recommended answer", async (t) => {
+  const s = planned(t);
+  await s.fx(nobody(), "run", "1", "--line", "planned");
+  const out = (await s.fx(nobody(), "status", "1")).out;
+  const at = out.findIndex((l) => l.includes("Q2 Which category is the default?"));
+  assert.ok(at > out.findIndex((l) => /^ {2}fx-release/.test(l)), out.join("\n"));
+  assert.deepEqual(out.slice(at - 1), [
+    "  open questions:",
+    "    Q2 Which category is the default?",
+    "       Recommended: all of them",
+    "    Q3 Which order?",
+    "       Recommended: by name",
+    "next: wait fx-plan on person: 2 questions: fx answer 1",
+  ]);
+  writeFileSync(join(s.cwd, ".tmp", "factory", "runs", "1", "answers.md"), "### Q2 Which category is the default?\nAnswer: soups\nBy: person\n\n");
+  const later = (await s.fx(nobody(), "status", "1")).out.join("\n");
+  assert.ok(!later.includes("Q2"));
+  assert.match(later, /Q3 Which order\?/);
 });

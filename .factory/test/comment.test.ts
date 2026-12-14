@@ -133,3 +133,85 @@ test("fx run and fx station keep the issue's comment, a stub run does not", asyn
   assert.equal(await main(["station", "fx-build", "2", "--line", "bugfix", "--cwd", repo()], quiet), 3);
   assert.ok(comments().length > before);
 });
+
+test("an issue in another repository than this one gets no comment, and stderr says so once", async (t) => {
+  const calls = recordingGh(t, posted);
+  const said = t.mock.method(console, "error", () => {});
+  const cwd = checkout();
+  const sink = commentSink({ cwd, issue: "5", profile: profile(), github: realGitHub, repos: { home: "me/clinic", issues: "acme/clinic" } });
+  const log = openLog({ issue: "5", line: "bugfix", clock: () => new Date("2026-12-13T10:00:00Z"), sinks: [fileSink(logPath(cwd, "5")), sink] });
+  log("run.started", {});
+  log("run.finished", {});
+  await sink.flush();
+  assert.deepEqual(calls(), []);
+  assert.deepEqual(said.mock.calls.map((c) => c.arguments[0]), ["fx: no comment on the issue: it lives in acme/clinic, not in this repository"]);
+});
+
+test("an issue in this repository is commented on in it by name", async (t) => {
+  const calls = recordingGh(t, posted);
+  const cwd = checkout();
+  const sink = commentSink({ cwd, issue: "5", profile: profile(), github: realGitHub, repos: { home: "acme/clinic", issues: "acme/clinic" } });
+  const log = openLog({ issue: "5", line: "bugfix", clock: () => new Date("2026-12-13T10:00:00Z"), sinks: [fileSink(logPath(cwd, "5")), sink] });
+  log("run.started", {});
+  log("run.finished", {});
+  await sink.flush();
+  assert.deepEqual(calls().map((c) => c.args[1]), ["repos/acme/clinic/issues/5/comments", "repos/acme/clinic/issues/comments/77"]);
+});
+
+function planned(cwd: string) {
+  const sink = commentSink({ cwd, issue: "5", profile: profile(), github: realGitHub });
+  const log = openLog({ issue: "5", line: "planned", clock: () => new Date("2026-12-13T10:00:00Z"), sinks: [fileSink(logPath(cwd, "5")), sink] });
+  return { sink, log };
+}
+
+const QUESTIONS = [
+  { id: 1, question: "Which category is the default?", recommended: "all of them", why: "nobody misses a dish" },
+  { id: 2, question: "Chips or a select?", recommended: "chips", why: "one tap" },
+];
+
+test("on the line planned fx-plan is a row, and while the run waits on it the open questions stand under the table with their recommended answers", async (t) => {
+  const calls = recordingGh(t, posted);
+  const { sink, log } = planned(checkout());
+  log("run.started", {});
+  log("station.started", { station: "fx-plan", attempt: 1 });
+  log("station.finished", { station: "fx-plan", status: "ask", why: "2 questions: fx answer 5", data: { round: 1, questions: QUESTIONS }, attempt: 1 });
+  log("wait", { station: "fx-plan", who: "person", why: "2 questions: fx answer 5" });
+  await sink.flush();
+  const body = calls().at(-1)!.files.body;
+  assert.match(body, /^\*\*planned\*\*: waiting\n/);
+  assert.ok(body.includes("| fx-plan | ask | 2 questions: fx answer 5 |\n| fx-cut | - |"), body);
+  const under = body.slice(body.indexOf("| fx-release | - |"));
+  assert.ok(under.includes([
+    "",
+    "Open questions:",
+    "",
+    "- Q1 Which category is the default?",
+    "  Recommended: all of them",
+    "- Q2 Chips or a select?",
+    "  Recommended: chips",
+    "",
+  ].join("\n")), body);
+});
+
+test("once the plan's questions are answered and the run goes on, they leave the comment", async (t) => {
+  const calls = recordingGh(t, posted);
+  const { sink, log } = planned(checkout());
+  log("station.finished", { station: "fx-plan", status: "ask", why: "2 questions", data: { round: 1, questions: QUESTIONS }, attempt: 1 });
+  log("wait", { station: "fx-plan", who: "person", why: "2 questions" });
+  log("halt.cleared", { station: "fx-plan" });
+  log("station.started", { station: "fx-plan", attempt: 1 });
+  log("station.finished", { station: "fx-plan", status: "done", why: "settled: 3 decisions in 2 rounds", data: { round: 2 }, attempt: 1 });
+  await sink.flush();
+  const body = calls().at(-1)!.files.body;
+  assert.ok(body.includes("| fx-plan | done | settled: 3 decisions in 2 rounds |"), body);
+  assert.ok(!body.includes("Open questions"), body);
+});
+
+test("a wait on another station than fx-plan lists no questions", async (t) => {
+  const calls = recordingGh(t, posted);
+  const { sink, log } = planned(checkout());
+  log("station.finished", { station: "fx-cut", status: "ask", why: "scope?", data: { questions: QUESTIONS }, attempt: 1 });
+  log("wait", { station: "fx-cut", who: "person", why: "scope?" });
+  await sink.flush();
+  assert.ok(!calls().at(-1)!.files.body.includes("Open questions"));
+});

@@ -5,21 +5,27 @@ A small software factory. A deterministic script decides what happens next on a 
 each station's input and checks its result itself: a station's "done" is a claim in a file, never the fact.
 
 - **Line**: a table of stations (`src/lines.ts`). `bugfix` = fx-build, fx-simplify, fx-converge, fx-release;
-  `feature` = fx-cut, fx-build, fx-simplify, fx-converge, fx-release.
+  `feature` = fx-cut, fx-build, fx-simplify, fx-converge, fx-release; `planned` = fx-plan, then the stations of `feature`.
 - **Station**: one bounded job; its prose is `stations/<name>.md` (fx-cut, fx-build, fx-simplify, fx-converge and its
-  fx-fix are written, fx-plan, on no line yet, is a stub; fx-release runs no model and has none). It writes one outcome file (`{station, status: done|halt|ask, why?, data?}`); no outcome is a halt.
+  fx-fix and fx-plan are written; fx-release runs no model and has none). It writes one outcome file (`{station, status: done|halt|ask, why?, data?}`); no outcome is a halt.
 - **Run**: one issue going down one line. Its state is its event log, `<checkout>/.tmp/factory/runs/<issue>.jsonl`,
   which only the script writes.
 - **Work order**: `<checkout>/.tmp/factory/runs/<issue>/work.md`, a title, a brief and the phases fx-build goes
   through, one `## Phase <id>: <title>` each (optional `model:` and `proof: none` lines under the heading). A
   bugfix run with none writes one from its GitHub issue (`gh issue view`), one phase; a feature run writes the
-  issue's title and body to `brief.md`, and the change fx-cut writes from it becomes the work order. A feature
-  run that has no change yet refuses a `work.md` (not with `--stub`): delete it.
+  issue's title and body to `brief.md`, and the change fx-cut writes from it becomes the work order. A run on a line
+  with fx-cut (`feature`, `planned`) that has no change yet refuses a `work.md` (not with `--stub`): delete it.
 - **Profile**: `profile.json`, everything that differs between target repositories. Nothing else names one.
   `converge.rounds` (1 to 3, default 2) is the number of fx-converge's rounds. `pr.link` (`Refs`, the default, or
   `Fixes`) is the word before the issue on the pull request's first line. `spec.dir` (default `openspec/changes`, a
   repository-relative folder with no `..`) is where changes live; `spec.validate`, optional, is a command holding
-  `{change}` that checks one; the cut station reads both.
+  `{change}` that checks one; the cut station reads both. `issues`, optional, is the repository of the issues as
+  `owner/name`; without it, it is the home repository, the one `origin` points at (a GitHub url in its `https`, with
+  or without a user, `git@github.com:` or `ssh://` form). The two names are compared without regard to case. Every `gh` call names its repository: the issue is read from the repository of
+  the issues, the pull request is looked for, opened and updated in the home repository. When `origin` is no GitHub
+  url (a host alias of `~/.ssh/config` is none) the home repository is unknown: the calls for it name none and `gh`
+  picks, and the run is not taken for a fork. So a clone of a fork, whose issues live upstream, runs
+  from start to end with `issues` set to the upstream repository.
 
 The factory's own tests use a fixture profile, `test/fixtures/profile.json`, so they pass in any repository the factory
 is copied into, whatever its `profile.json` says. `FX_PROFILE` names another profile for a run.
@@ -28,7 +34,8 @@ is copied into, whatever its `profile.json` says. `FX_PROFILE` names another pro
 
 `fx run` starts on a clean tree at the top level of a repository. A new run, begun on the profile's `defaultBranch`
 or on a branch with the `branchPrefix`, first runs `git fetch origin <defaultBranch>`; a failing fetch is no error
-(`run.started` carries `fetched: false`, true when it worked, nothing when none was tried). It fetches the work order
+(`run.started` carries `fetched: false`, true when it worked, nothing when none was tried). A `git fetch` that hangs
+is stopped after 30 seconds and a `git push` after 120, with every process it started, and counts as failed. It fetches the work order
 before it moves anything, so a failing `gh` leaves the checkout as it was, then creates `<branchPrefix><issue>`
 (default `fx/<issue>`) from `origin/<defaultBranch>`, or from the local `<defaultBranch>` when there is no such ref,
 without switching to or changing the local default branch. A new run begun on any other branch stays there, with no
@@ -43,7 +50,7 @@ from GitHub is put on one line, a blank one is `Issue <n>`.
 
 fx-build runs once a phase. Its prompt is built by `src/input.ts` alone: the prose, the run, the phase and whether
 it needs a test, the work order, the base and branch, the gate's `phase` commands, the rules below, the profile's
-`rules` (the repository's own, listed for every station) and, on a second attempt, what was rejected. After a phase that ends `done`, the script runs seven checks itself (`src/accept.ts`), in
+`rules` (the repository's own, listed for every station) and, on a second attempt, what was rejected. After a phase that ends `done` with a change, the script runs seven checks itself (`src/accept.ts`), in
 this order, each check against the change from the HEAD noted before the phase to the new one:
 
 - `clean`: no uncommitted change, no untracked file; `commit`: a new commit on top, history not rewritten;
@@ -51,7 +58,10 @@ this order, each check against the change from the HEAD noted before the phase t
 - `tasks-kept`, on a run whose work order is a change only: its `tasks.md` is not changed, since only the script ticks.
 - `comments` (`src/comments.ts`): the change adds no whole-line comment, judged by the file's extension (the slash
   family `ts js css go java rs ...`, the hash family `sh py rb yml toml`, `Makefile`, `Dockerfile`; a `#!` on line
-  1 is not one; other files are not looked at). A comment after code on the same line is not found: the check is blind to it, a known gap. A line holding
+  1 is not one; other files are not looked at). Each file is judged as a whole: a file fails only when the change adds
+  more comment lines to it than it removes, so a reworded comment, or three comment lines made two, passes, and every
+  comment of a new file counts. The failure names the file's added comment lines. A comment after code on the same
+  line is not found: the check is blind to it, a known gap. A line holding
   one of `comments.allow` (added to a default list of tool directives such as `eslint-disable`, `@ts-expect-error`,
   `noqa`) is not a comment. `comments.forbid: false` drops the check.
 - `proof` (`src/proof.ts`), only with the profile's `test` key and a phase whose `proof` is `test`: the added or
@@ -66,6 +76,14 @@ A check that needs another (`proof` and `gate` need `clean` and `commit`) is ski
 result is `station.checked` (`failed`, `skipped`, and `proof`: the test files, `exitCode` on the base and `greenExitCode` on the head); a
 failure is `station.rejected` and the phase is tried again, up to the profile's `attempts` (default 2; the later
 tries use `models.escalate` if named), then halts.
+
+A phase that truly needs nothing (the fault is already fixed, the code already does it) ends `done` with
+`data.noChange: true` and a `why` that says what it looked at. The script then runs `no-change` (HEAD did not move;
+otherwise `the outcome says nothing changed, but there is a new commit`, handed back like any failure), `clean` and
+`branch`, and no other check: there is nothing for them to look at. `station.checked` carries `noChange: true`, the
+phase is ticked as any other, and the pull request lists it under "How it was checked" as
+`- Phase <id>: nothing to change: <why>`, not under "What it does". A `data.noChange` that is not `true` or `false`
+makes the outcome malformed.
 
 A proof killed half way leaves `<run>/restore.json`: the branch, the HEAD and the files the proof took back. The next
 `fx run`, `fx station` or `fx resume` puts only those files back from that HEAD (`git checkout HEAD -- <files>`),
@@ -127,6 +145,62 @@ phase, ticked or not.
 
 The profile's `spec` key: `spec.dir`, where changes live, and `spec.validate`, the optional command.
 
+## The plan and its questions
+
+On the line `planned`, `fx-plan` (`src/planning.ts`, `stations/fx-plan.md`) comes before the cut: the factory reads the
+issue and the code, writes down what it found and what is undecided, asks a person each undecided point with a
+recommended answer, and cuts only when nothing is open. It changes nothing in the repository: no commit, no file in the
+tree.
+
+```
+fx run 13 --line planned
+  round 1   plan.md: Facts, Decisions, Open ──▶ Open not empty ──▶ the person answers ──▶ answers.md
+  round 2   plan.md and answers.md read, the answers moved into Decisions; it may ask again
+  Open empty ──▶ fx-cut, given the issue and the settled plan ──▶ the rest of the line
+```
+
+A round is one fresh
+process on `models.fx-plan`, given the issue (`brief.md`), the plan file to write, the plan and the answers so far when
+there are any, and `Round <n> of <N>`, `N` the profile's `plan.rounds` (1 to 5, default 3). The last round is told to
+ask nothing more and settle every open point by its recommended answer. The round's number is one more than the
+finished rounds of the run (those whose `station.finished` carries `data.round`), at most `N`.
+
+Both files are in the run's folder: `plan.md`, which the model writes (`src/planfile.ts`), and `answers.md`, which the
+script writes (`src/answers.ts`). After a round whose outcome is `done` or `ask` the script checks `unmoved` (HEAD did not move),
+`clean`, `plan` (the plan file exists and reads) and `answered` (every question of `answers.md` is a decision under its
+number and not open, with the source `answered` where the answer is `By: person` and `recommended` where it is
+`By: recommended`). A failure puts the tree back where the round began and is handed back like a build phase's,
+then a halt. Then the script decides:
+
+- Open is empty: `done`, `settled: <d> decisions in <n> rounds`, logging `plan.settled` (`decisions`, `rounds`); the
+  line goes on to fx-cut.
+- Open is not empty before the last round: `ask`, `<k> questions: fx answer <issue>`, `data.questions` (`id`,
+  `question`, `recommended`, `why`), logging `plan.asked` (`round`, `questions`); the run waits.
+- Open is not empty in the last round: a halt, `the plan is not settled after <N> rounds`.
+
+The person answers (`src/answering.ts`, the port `src/ports/person.ts`). `fx answer <issue>`, on a run that waits on
+fx-plan, asks each open question with no answer yet, in order: the question, `Recommended: <answer>`, `Why: <why>` and
+`Your answer (Enter takes the recommended one): `. One reader serves all the questions of one asking and is closed
+after it, so lines typed ahead answer the next questions. Each answer goes to `answers.md` as it is given, `By: person`, or
+`By: recommended` for an empty line; then it logs `plan.answered` (`answers`: `id` and `by`, never the text) and
+`halt.cleared`, as `fx resume` does, and prints `issue <n>: <k> answers written; fx run goes on with round <r>`. With
+`--recommended`, or when standard input is not a terminal, it asks nobody and takes every recommended answer. On a run
+that does not wait on fx-plan it is a usage error that says what the run waits on. `fx run` that comes to that wait
+with standard input and output both a terminal does the same there and goes on with the next round in the same
+process; otherwise it stops with exit code 4, its last line naming `fx answer <issue>`. `fx status` on such a run lists
+the open questions under its rows, each with its recommended answer.
+
+Once the plan is settled (`plan.settled` is in the log), the cut's input gains `### The plan a person settled`: the
+plan's Facts and Decisions as they stand in the plan file (`src/settled.ts`), and the sentence that the decisions are
+to be built and hold where they and the issue differ. The pull request's description gains `## Decisions` after "The
+spec": a table `| Point | Decision | By |`, By `the issue`, `a person` or `recommended` (an answer in `answers.md` says
+which; else the decision's source), and under it `<n> rounds of questions`, `<n>` the rounds the plan took. The
+issue's comment has a row for fx-plan, and while the run waits on it, the open questions under the table, each with its recommended answer. A run with no
+settled plan, such as one on `feature`, has none of these: its cut is given what it always was.
+
+Not built yet: sources other than the issue and the code, the plan mirrored into the issue, and a check of each fact's
+file.
+
 ## The converge station
 
 `fx-converge` is one station with a loop inside it, `converge.rounds` rounds at most (`src/converge.ts`):
@@ -181,7 +255,10 @@ and `rules`, the repository's own rules, a list of strings that the reviewer and
 
 ## The release station
 
-`fx-release` (`src/release.ts`) calls no model. Five steps, in this order:
+`fx-release` (`src/release.ts`) calls no model. It first halts when the run's branch holds no change against `from`
+(or the base when the log has none): `nothing to release: no phase changed anything`, `needs`: `close the issue if it is
+already fixed, or change the work order and start the run anew`. A bugfix run whose one phase needed no change ends
+there. Otherwise five steps, in this order:
 
 ```
 bring the default branch in ──▶ the whole gate ──▶ the evidence ──▶ push ──▶ the pull request
@@ -194,7 +271,7 @@ bring the default branch in ──▶ the whole gate ──▶ the evidence ─�
 - **Push**: the script pushes the run's branch.
 - **The pull request**: its title and description come from `src/body.ts` over the log. The title is the work order's,
   or the phase's when the run has no change and its work order one phase. The one open for the branch is
-  updated, otherwise one is opened against `defaultBranch`. Nothing is merged.
+  updated, otherwise one is opened against `defaultBranch`, both in the home repository. Nothing is merged.
 
 A rebase gives the run's commits new ids, so the log links the old to the new: `branch.rebased` (`onto`, `oldHead`,
 `newHead`), or `branch.merged` with the same fields when the branch was merged into. Neither is logged when the default
@@ -211,7 +288,9 @@ it (`fx-release` started and never finished), the next `fx run` or `fx station` 
 or the merge on it, that brings in a commit of `origin/<defaultBranch>`, and logs `branch.restored` (`branch`). Any
 other stopped rebase or merge is left alone.
 
-The profile keys it reads: `pr.link` (`Refs`, the default, or `Fixes`); `merge`, `none` (the default) or `person`,
+The profile keys it reads: `pr.link` (`Refs`, the default, or `Fixes`), the word of the description's first line,
+`Refs #7`; when the issues live in another repository the line is `Refs owner/name#7` whatever `pr.link` says, for a
+pull request in a fork closes no issue of another repository; `issues`, above; `merge`, `none` (the default) or `person`,
 which do nothing after the pull request, or `auto`, which halts there as not built yet. `comment` is the sink's, below.
 
 ## Evidence
@@ -246,10 +325,13 @@ table of `## The run`. A cut is made at a line's end and says so; the evidence's
 ## The issue comment
 
 `fx run` and `fx station` (not with `--stub`) keep one comment on the run's issue (`src/comment.ts`), when the issue is
-a number and the profile's `comment` is not `false` (default true): the line and its state (`running`,
-`halted: <why>`, `waiting`, `done`), a row for each station and phase, the pull request and the cost so far. It is
+a number, the profile's `comment` is not `false` (default true) and the issue lives in the home repository: the line and its state (`running`,
+`halted: <why>`, `waiting`, `done`), a row for each station and phase, the open questions while the run waits on
+fx-plan, the pull request and the cost so far. It is
 posted on the first of `run.started`, `station.finished`, `halt`, `wait` and `run.finished`, then updated; its id is
-logged once (`comment.posted`), so a later process updates the same one. A failing `gh` never fails the run.
+logged once (`comment.posted`), so a later process updates the same one. A failing `gh` never fails the run. When the
+issue lives in another repository, as in a fork, the run posts no comment and says so once on stderr:
+`fx: no comment on the issue: it lives in <repo>, not in this repository`.
 
 ## Commands
 
@@ -260,6 +342,8 @@ node .factory/fx.ts station <name> <issue> [--stub]  run one station by hand (re
                                                      out of turn it is a manual run, which changes no standing);
                                                      fx-build takes --phase <id>, the next phase without it
 node .factory/fx.ts status <issue>                   where the run stands, from the log; fx-build one row a phase
+node .factory/fx.ts answer <issue> [--recommended]  answer the plan's open questions (Enter takes the recommended
+                                                     one); --recommended, or no terminal: every recommended answer
 node .factory/fx.ts resume <issue>                   clear a halt; the halted station runs again
 node .factory/fx.ts gate <tier> [--issue <n>]        run a tier of the profile's gate (the script's checks, never a model's);
                                                      prints each step, exits 5 on a red or a not-run step
@@ -292,6 +376,11 @@ src/order.ts     where a run's work order comes from
 src/branch.ts    the branch a run works on, the fetch, and its base
 src/start.ts     the common start: restore a marker, the work order, the branch
 src/plan.ts      the work order read once, and the halt when it changes
+src/planfile.ts  fx-plan's plan.md: its title, facts, decisions and open questions, read and checked
+src/answers.ts   fx-plan's answers.md: an answer appended, the answers read back, the questions still open
+src/planning.ts  fx-plan's round: its input, its checks and what the script decides after it
+src/settled.ts   a settled plan read for the cut and the pull request, with who decided each point
+src/answering.ts the person's answers to the plan's open questions, written down, and the wait cleared
 src/interrupted.ts  the marker of an interrupted proof, and putting its files back
 src/input.ts     a station's whole prompt, built from its parts
 src/accept.ts    the checks after a station, a list for each station
@@ -306,13 +395,15 @@ src/body.ts      the pull request's title and description, from the run's log
 src/comment.ts   the one comment on the run's issue, kept up to date
 src/evidence.ts  the profile's evidence commands, run and kept
 src/release.ts   fx-release: bring in, the whole gate, the evidence, push, the pull request
+src/repos.ts     the home repository and the repository of the issues
 src/restore.ts   put the tree back at a commit, clean, or stop
 src/station.ts   one station: its attempts, the checks, the events
 src/run.ts       the driver: next, run the station, log, repeat
 src/cli.ts       the commands
 src/gate.ts      the gate: a tier's steps run past a red one, the record in .tmp/factory/gate/
 src/ports/       the edges: claude.ts (the real and the stub runner), exec.ts (a shell command), git.ts,
-                 github.ts (an issue, its comments and the branch's pull request, through gh)
+                 github.ts (an issue, its comments and the branch's pull request, through gh),
+                 person.ts (a question put to the person at the terminal)
 stations/        one prose file per station
 test/            one test file per module: cd .factory && node --test 'test/*.test.ts'
 test/fixtures/profile.json  the profile the tests run on

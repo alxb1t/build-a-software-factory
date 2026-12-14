@@ -5,15 +5,18 @@ import { fit, whole, type Part } from "./fit.ts";
 import type { Event } from "./log.ts";
 import { PHASED } from "./next.ts";
 import type { Profile } from "./profile.ts";
+import { forked, type Repos } from "./repos.ts";
 import { CONVERGE } from "./review.ts";
+import type { Settled } from "./settled.ts";
 import type { Work } from "./work.ts";
 
 export type Described = { title: string; body: string };
 
-export function describe(o: { issue: string; events: Event[]; work: Work; profile: Profile; spec?: Spec; evidence?: EvidenceResult[] }): Described {
+export function describe(o: { issue: string; events: Event[]; work: Work; profile: Profile; spec?: Spec; plan?: Settled; evidence?: EvidenceResult[]; repos?: Repos }): Described {
   const parts = [
-    whole(/^\d+$/.test(o.issue) ? `${o.profile.pr.link} #${o.issue}` : ""),
+    whole(/^\d+$/.test(o.issue) ? link(o.issue, o.profile, o.repos) : ""),
     whole(section("The spec", o.spec ? [`\`${o.spec.folder}/\``, "", ...o.spec.phases.map((p) => `- Phase ${p.id}, ${p.title}: ${p.ticked ? "ticked" : "not ticked"}`)] : [])),
+    whole(section("Decisions", o.plan ? decisions(o.plan) : [])),
     whole(section("What it does", whatItDoes(o.events, o.work))),
     whole(section("How it was checked", howChecked(o.events, o.work, o.profile))),
     whole(section("Review", review(o.events))),
@@ -25,6 +28,18 @@ export function describe(o: { issue: string; events: Event[]; work: Work; profil
   ];
   const title = !o.spec && o.work.phases.length === 1 ? o.work.phases[0].title : o.work.title;
   return { title, body: fit(parts) };
+}
+
+function link(issue: string, profile: Profile, repos?: Repos): string {
+  return forked(repos) ? `Refs ${repos!.issues}#${issue}` : `${profile.pr.link} #${issue}`;
+}
+
+function decisions(plan: Settled): string[] {
+  return [
+    ...table(["Point", "Decision", "By"], plan.decisions.map((d) => [d.point, d.answer, d.by])),
+    "",
+    `${plan.rounds} round${plan.rounds === 1 ? "" : "s"} of questions`,
+  ];
 }
 
 function section(heading: string, lines: string[]): string {
@@ -49,14 +64,21 @@ function built(events: Event[], work: Work): Built[] {
   return [...found.values()].sort((a, b) => rank(a.phase) - rank(b.phase));
 }
 
+const unchanged = (b: Built): boolean => b.checked?.noChange === true;
+
 function whatItDoes(events: Event[], work: Work): string[] {
-  return built(events, work).filter((b) => b.why !== "").map((b) => `- ${oneLine(b.why)}`);
+  return built(events, work).filter((b) => b.why !== "" && !unchanged(b)).map((b) => `- ${oneLine(b.why)}`);
 }
 
 function howChecked(events: Event[], work: Work, profile: Profile): string[] {
-  const phases = built(events, work);
+  const found = built(events, work);
+  const phases = found.filter((b) => !unchanged(b));
   const lines: string[] = [];
-  for (const b of phases) {
+  for (const b of found) {
+    if (unchanged(b)) {
+      lines.push(`- Phase ${b.phase}: nothing to change: ${oneLine(b.why)}`);
+      continue;
+    }
     const proof = b.checked?.proof as { files?: unknown; exitCode?: unknown } | undefined;
     if (!proof || !Array.isArray(proof.files)) continue;
     lines.push(`- Phase ${b.phase}: ${proof.files.join(", ")}, red without the change (exit ${proof.exitCode}), green with it`);

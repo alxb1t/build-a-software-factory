@@ -60,7 +60,7 @@ function commit(cwd: string, file: string, text = `${file}\n`) {
 const github: GitHub = { ...noPullRequests, issue: async () => ({ title: "Filter the menu", body: "Guests want one category." }) };
 const profile = parseProfile({ name: "t", defaultBranch: "main", gate: { phase: ["true"], whole: ["true"] }, spec: { dir: DIR } });
 
-type Hooks = { build?: (cwd: string) => void; simplify?: (cwd: string) => void; feature?: boolean; git?: Git };
+type Hooks = { build?: (cwd: string) => void; noChange?: boolean; simplify?: (cwd: string) => void; feature?: boolean; git?: Git };
 
 async function go(h: Hooks = {}) {
   const cwd = repo();
@@ -74,7 +74,8 @@ async function go(h: Hooks = {}) {
       cut(cwd);
       outcome = { status: "done", data: { change: ID } };
     }
-    if (job.station === "fx-build") {
+    if (job.station === "fx-build" && h.noChange) outcome = { status: "done", why: "the code already does it", data: { noChange: true } };
+    else if (job.station === "fx-build") {
       commit(cwd, `phase-${jobs.length}.txt`);
       h.build?.(cwd);
     }
@@ -109,6 +110,13 @@ test("each built phase is ticked by the script in its own commit, between its ch
   assert.deepEqual(ticked.map((e) => [e.phase, e.head]), [["1", git(cwd, "rev-parse", "HEAD~2")], ["2", git(cwd, "rev-parse", "HEAD")]]);
   const second = events.find((e) => e.event === "station.started" && e.station === "fx-build" && e.phase === "2");
   assert.equal(second?.before, ticked[0].head);
+});
+
+test("a phase that needed no change is ticked like any other, in the script's own commit", async () => {
+  const { cwd, events } = await go({ noChange: true });
+  assert.deepEqual(git(cwd, "log", "--format=%s").split("\n").slice(0, 3), ["Tick phase 2 of menu-filter", "Tick phase 1 of menu-filter", "Cut the change"]);
+  assert.equal(readFileSync(join(cwd, TASKS), "utf8"), tasks.replaceAll("- [ ]", "- [x]"));
+  assert.deepEqual(events.filter((e) => e.event === "station.checked" && e.station === "fx-build").map((e) => [e.phase, e.ok, e.noChange]), [["1", true, true], ["2", true, true]]);
 });
 
 test("a run whose work order is work.md ticks nothing", async () => {

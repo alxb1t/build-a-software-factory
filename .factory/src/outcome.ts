@@ -25,6 +25,8 @@ export function readOutcome(path: string, station: string): Outcome {
   if (o.data !== undefined && (typeof o.data !== "object" || o.data === null || Array.isArray(o.data))) {
     return halt(station, "data is not an object");
   }
+  const noChange = (o.data as Record<string, unknown> | undefined)?.noChange;
+  if (noChange !== undefined && typeof noChange !== "boolean") return halt(station, "data.noChange is not true or false");
   return o as Outcome;
 }
 

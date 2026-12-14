@@ -1,6 +1,7 @@
 {
   "name": "thessaloniki-bites",
   "defaultBranch": "main",
+  "issues": "alxb1t/build-a-software-factory",
   "gate": {
     "phase": [
       "cd app && npm run check",
@@ -31,6 +32,7 @@
     }
   ],
   "models": {
+    "fx-plan": "opus",
     "fx-cut": "opus",
     "fx-build": "sonnet",
     "fx-simplify": "sonnet",
@@ -44,5 +46,8 @@
   },
   "pr": {
     "link": "Refs"
+  },
+  "plan": {
+    "rounds": 2
   }
 }

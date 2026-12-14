@@ -269,3 +269,74 @@ test("when the evidence cut to nothing is still too long, the run's table is cut
   assert.ok(body.includes(`\n${CUT}\n\nTotal: 2004 model processes`));
   assert.ok(body.includes("## The gate\n\nHead `0123456`, clean."));
 });
+
+test("the link line names the repository of the issues when it is not the home repository, always with Refs", () => {
+  const fixes = parseProfile({ ...base, pr: { link: "Fixes" } });
+  const first = (p: typeof profile, repos?: { home?: string; issues?: string }) => describe({ issue: "7", events: full, work, profile: p, repos }).body.split("\n")[0];
+  assert.equal(first(fixes, { home: "acme/clinic", issues: "acme/clinic" }), "Fixes #7");
+  assert.equal(first(fixes, {}), "Fixes #7");
+  assert.equal(first(fixes, { home: "me/clinic", issues: "acme/clinic" }), "Refs acme/clinic#7");
+  assert.equal(first(profile, { home: "me/clinic", issues: "acme/clinic" }), "Refs acme/clinic#7");
+  assert.equal(first(fixes, { issues: "acme/clinic" }), "Fixes #7");
+});
+
+test("a phase that needed no change is listed under How it was checked with its why, not under What it does, and not counted in Every phase passed", () => {
+  const events = [
+    e("run.started", { branch: "fx/7" }),
+    ...build("1", "the gate reads its steps", { proof: { files: ["test/gate.test.ts"], exitCode: 1, greenExitCode: 0 } }),
+    ...build("2", "the prose already names the gate", { noChange: true }),
+  ];
+  const { body } = describe({ issue: "7", events, work, profile });
+  assert.ok(body.includes([
+    "## What it does",
+    "",
+    "- the gate reads its steps",
+    "",
+    "## How it was checked",
+    "",
+    "- Phase 1: test/gate.test.ts, red without the change (exit 1), green with it",
+    "- Phase 2: nothing to change: the prose already names the gate",
+    "- Every phase passed: clean, commit, branch, attribution, comments, proof, gate",
+  ].join("\n")), body);
+});
+
+test("a settled plan puts a table of its decisions after the spec, with who decided each and the rounds", () => {
+  const spec = { folder: "openspec/changes/gate", phases: [{ id: "1", title: "one", ticked: true }] };
+  const plan = {
+    facts: ["the gate is a list"],
+    decisions: [
+      { n: 1, point: "Where", answer: "in gate.ts", source: "from the issue" as const, by: "the issue" as const },
+      { n: 2, point: "Red | green", answer: "both", source: "answered" as const, by: "a person" as const },
+      { n: 3, point: "Order", answer: "as listed", source: "answered" as const, by: "recommended" as const },
+    ],
+    rounds: 2,
+  };
+  const { body } = describe({ issue: "7", events: full, work, profile, spec, plan });
+  const decisions = body.slice(body.indexOf("## The spec"), body.indexOf("## What it does"));
+  assert.equal(decisions, [
+    "## The spec",
+    "",
+    "`openspec/changes/gate/`",
+    "",
+    "- Phase 1, one: ticked",
+    "",
+    "## Decisions",
+    "",
+    "| Point | Decision | By |",
+    "| --- | --- | --- |",
+    "| Where | in gate.ts | the issue |",
+    "| Red \\| green | both | a person |",
+    "| Order | as listed | recommended |",
+    "",
+    "2 rounds of questions",
+    "",
+    "",
+  ].join("\n"));
+  const one = describe({ issue: "7", events: full, work, profile, spec, plan: { ...plan, rounds: 1 } }).body;
+  assert.ok(one.includes("\n1 round of questions\n"), one);
+});
+
+test("no plan, no Decisions section", () => {
+  const { body } = describe({ issue: "7", events: full, work, profile });
+  assert.ok(!body.includes("## Decisions"));
+});

@@ -1,6 +1,7 @@
 // The driver: read the facts from the log, ask `next`, do what it says, log it, repeat.
 import { linkSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { answerPlan, waitsOnPlan } from "./answering.ts";
 import { checkLine, checkLogLine, checkStation } from "./check.ts";
 import { COMMENT_POSTED } from "./comment.ts";
 import { loadFacts } from "./facts.ts";
@@ -10,6 +11,7 @@ import type { StationRunner } from "./ports/claude.ts";
 import type { Exec } from "./ports/exec.ts";
 import type { Git } from "./ports/git.ts";
 import type { GitHub } from "./ports/github.ts";
+import type { Person } from "./ports/person.ts";
 import type { Profile } from "./profile.ts";
 import { interrupted, putBack } from "./interrupted.ts";
 import { noteWork } from "./plan.ts";
@@ -30,6 +32,7 @@ export type RunOptions = {
   git: Git;
   exec: Exec;
   checks: boolean;
+  person?: Person;
 };
 
 export async function run(o: RunOptions): Promise<Decision> {
@@ -52,6 +55,10 @@ async function walk(o: RunOptions): Promise<Decision> {
     if (decision.kind === "station") {
       await runStation(o, log, { name: decision.station, model: decision.model, phase: decision.phase, manual: false, at });
       logged(path, decision.station);
+      continue;
+    }
+    if (o.person && waitsOnPlan(decision)) {
+      await answerPlan({ ...o, person: o.person }, log);
       continue;
     }
 

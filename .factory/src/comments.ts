@@ -1,4 +1,4 @@
-import type { Added } from "./ports/git.ts";
+import type { Line } from "./ports/git.ts";
 
 export const DEFAULT_ALLOW = ["prettier-ignore", "eslint-disable", "eslint-enable", "@ts-expect-error", "@ts-ignore", "@ts-nocheck",
   "biome-ignore", "c8 ignore", "v8 ignore", "istanbul ignore", "noqa", "type: ignore"];
@@ -16,7 +16,7 @@ function family(path: string): "slash" | "hash" | undefined {
   return undefined;
 }
 
-function isComment({ path, line, text }: Added): boolean {
+function isComment({ path, line, text }: Line): boolean {
   const trimmed = text.trim();
   const kind = family(path);
   if (kind === "slash") return /^(\/\/|\/\*|\*\/|\*( |$))/.test(trimmed);
@@ -24,6 +24,13 @@ function isComment({ path, line, text }: Added): boolean {
   return false;
 }
 
-export function comments(lines: Added[], allow: string[]): Added[] {
+export function comments(lines: Line[], allow: string[]): Line[] {
   return lines.filter((l) => isComment(l) && !allow.some((a) => l.text.includes(a)));
+}
+
+export function addedComments(added: Line[], removed: Line[], allow: string[]): Line[] {
+  const gone = comments(removed, allow);
+  const found = comments(added, allow);
+  const inFile = (lines: Line[], path: string) => lines.filter((l) => l.path === path).length;
+  return found.filter((l) => inFile(found, l.path) > inFile(gone, l.path));
 }

@@ -8,7 +8,9 @@ import { fileSink, logPath, readEvents, type Log } from "./log.ts";
 import type { Outcome } from "./next.ts";
 import { currentWork } from "./order.ts";
 import type { PullRequest } from "./ports/github.ts";
+import { reposOf } from "./repos.ts";
 import type { RunOptions } from "./run.ts";
+import { settledPlan } from "./settled.ts";
 
 export const RELEASE = "fx-release";
 
@@ -21,9 +23,12 @@ export async function release(o: RunOptions, log: Log, call: { at: Where }, mark
   return outcome;
 }
 
-const halt = (why: string): Outcome => ({ station: RELEASE, status: "halt", why, data: { needs: NEEDS } });
+const halt = (why: string, needs = NEEDS): Outcome => ({ station: RELEASE, status: "halt", why, data: { needs } });
 
 async function steps(o: RunOptions, log: Log, at: Where): Promise<Outcome> {
+  if ((await o.git.changes(o.cwd, at.from ?? at.base, "HEAD")).length === 0) {
+    return halt("nothing to release: no phase changed anything", "close the issue if it is already fixed, or change the work order and start the run anew");
+  }
   const brought = await bringIn({ git: o.git, cwd: o.cwd, profile: o.profile, log }, at);
   if (!brought.ok) return halt(brought.why);
 
@@ -46,11 +51,12 @@ async function steps(o: RunOptions, log: Log, at: Where): Promise<Outcome> {
 
 async function pullRequest(o: RunOptions, branch: string, evidence: EvidenceResult[]): Promise<PullRequest & { opened: boolean }> {
   const work = currentWork(o.cwd, o.issue, o.profile.spec.dir) ?? { title: `Issue ${o.issue}`, brief: "", phases: [] };
-  const { title, body } = describe({ issue: o.issue, events: readEvents(logPath(o.cwd, o.issue)), work, profile: o.profile, spec: specOf(o.cwd, o.issue, o.profile.spec.dir), evidence });
-  const open = await o.github.pullRequestOf(o.cwd, branch);
+  const repos = await reposOf(o);
+  const { title, body } = describe({ issue: o.issue, events: readEvents(logPath(o.cwd, o.issue)), work, profile: o.profile, spec: specOf(o.cwd, o.issue, o.profile.spec.dir), plan: settledPlan(o.cwd, o.issue), evidence, repos });
+  const open = await o.github.pullRequestOf(o.cwd, branch, repos.home);
   if (open) {
-    await o.github.updatePullRequest(o.cwd, open.number, { title, body });
+    await o.github.updatePullRequest(o.cwd, open.number, { title, body }, repos.home);
     return { ...open, opened: false };
   }
-  return { ...(await o.github.openPullRequest(o.cwd, { base: o.profile.defaultBranch, head: branch, title, body })), opened: true };
+  return { ...(await o.github.openPullRequest(o.cwd, { base: o.profile.defaultBranch, head: branch, title, body }, repos.home)), opened: true };
 }

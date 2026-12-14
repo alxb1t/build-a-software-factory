@@ -109,3 +109,10 @@ test("a fetch that fails is a failure", async () => {
   assert.equal(git(dir, "rev-parse", "HEAD"), mine);
   assert.deepEqual(events, []);
 });
+
+test("a fetch that was stopped at its time limit fails the bring-in with the limit's text, so the release halts with it", async () => {
+  const { dir, base } = setup();
+  const stopped: typeof realGit = { ...realGit, fetch: async (_cwd, _branch, opts) => { opts?.stopped?.("git fetch was stopped after 30 seconds"); return false; } };
+  const done = bringIn({ git: stopped, cwd: dir, profile, log: () => {} }, { branch: "fx/5", base });
+  assert.deepEqual(await done, { ok: false, why: "git fetch was stopped after 30 seconds" });
+});

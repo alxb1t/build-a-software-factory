@@ -1,7 +1,8 @@
 // The git port: what the gate, the branch and the checks ask of a checkout.
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { killGroup, trackGroup } from "./exec.ts";
 
 export type Git = {
   head(cwd: string): Promise<string>;
@@ -10,14 +11,15 @@ export type Git = {
   dirtyPaths(cwd: string): Promise<string[]>;
   currentBranch(cwd: string): Promise<string>;
   switchTo(cwd: string, branch: string, from?: string): Promise<void>;
-  fetch(cwd: string, branch: string): Promise<boolean>;
+  fetch(cwd: string, branch: string, opts?: { limitMs?: number; stopped?: (why: string) => void }): Promise<boolean>;
   putOnBranch(cwd: string, branch: string, sha: string): Promise<void>;
   hasRef(cwd: string, ref: string): Promise<boolean>;
   mergeBase(cwd: string, a: string, b: string): Promise<string>;
   isAncestor(cwd: string, a: string, b: string): Promise<boolean>;
   messagesSince(cwd: string, sha: string): Promise<string[]>;
   changes(cwd: string, from: string, to: string): Promise<Change[]>;
-  added(cwd: string, from: string, to: string): Promise<Added[]>;
+  added(cwd: string, from: string, to: string): Promise<Line[]>;
+  removed(cwd: string, from: string, to: string): Promise<Line[]>;
   checkoutFiles(cwd: string, sha: string, paths: string[]): Promise<void>;
   removeFiles(cwd: string, paths: string[]): Promise<void>;
   restoreFiles(cwd: string, paths: string[]): Promise<void>;
@@ -26,23 +28,58 @@ export type Git = {
   rebaseOnto(cwd: string, ref: string): Promise<string[]>;
   mergeIn(cwd: string, ref: string): Promise<string[]>;
   abortStopped(cwd: string, branch: string, ref: string): Promise<boolean>;
-  push(cwd: string, branch: string): Promise<void>;
+  push(cwd: string, branch: string, limitMs?: number): Promise<void>;
   commitFile(cwd: string, path: string, subject: string): Promise<string>;
+  originRepo(cwd: string): Promise<string | undefined>;
 };
 
 export type Change = { path: string; status: "added" | "modified" | "deleted" };
-export type Added = { path: string; line: number; text: string };
+export type Line = { path: string; line: number; text: string };
 
 const STATUS: Record<string, Change["status"]> = { A: "added", M: "modified", D: "deleted", T: "modified" };
 
+const FETCH_LIMIT_MS = 30_000;
+const PUSH_LIMIT_MS = 120_000;
+
+const gitEnv = () => ({ ...process.env, GIT_EDITOR: "true", GIT_TERMINAL_PROMPT: "0" });
+
+const failure = (args: string[], cwd: string, why: string, code: unknown) => Object.assign(new Error(`git ${args[0]} failed in ${cwd}: ${why}`), { code });
+
 function git(cwd: string, ...args: string[]): Promise<string> {
   return new Promise((done, reject) => {
-    const env = { ...process.env, GIT_EDITOR: "true", GIT_TERMINAL_PROMPT: "0" };
-    const child = execFile("git", args, { cwd, env, encoding: "utf8", maxBuffer: 1024 ** 3 }, (error, stdout, stderr) => {
-      if (error) reject(Object.assign(new Error(`git ${args[0]} failed in ${cwd}: ${stderr.trim() || error.message}`), { code: error.code }));
+    const child = execFile("git", args, { cwd, env: gitEnv(), encoding: "utf8", maxBuffer: 1024 ** 3 }, (error, stdout, stderr) => {
+      if (error) reject(failure(args, cwd, stderr.trim() || error.message, error.code));
       else done(stdout);
     });
     child.stdin?.end();
+  });
+}
+
+function gitWithin(limitMs: number, cwd: string, ...args: string[]): Promise<void> {
+  return new Promise((done, reject) => {
+    const child = spawn("git", args, { cwd, env: gitEnv(), stdio: ["ignore", "ignore", "pipe"], detached: true });
+    const release = child.pid === undefined ? () => {} : trackGroup(child.pid);
+    let stderr = "";
+    const timer = setTimeout(() => {
+      reject(Object.assign(new Error(`git ${args[0]} was stopped after ${limitMs / 1000} seconds`), { stopped: true }));
+      if (child.pid !== undefined) killGroup(child.pid);
+      release();
+      child.stderr.destroy();
+    }, limitMs);
+    const ended = () => {
+      clearTimeout(timer);
+      release();
+    };
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => (stderr += chunk));
+    child.on("error", (error: NodeJS.ErrnoException) => {
+      ended();
+      reject(failure(args, cwd, error.message, error.code));
+    });
+    child.on("close", (code) => {
+      ended();
+      if (code === 0) done();
+      else reject(failure(args, cwd, stderr.trim() || `exit code ${code}`, code));
+    });
   });
 }
 
@@ -75,8 +112,11 @@ export async function switchTo(cwd: string, branch: string, from?: string): Prom
   await git(cwd, "switch", "-q", ...create, branch, ...(create.length > 0 && from ? [from] : []));
 }
 
-export async function fetch(cwd: string, branch: string): Promise<boolean> {
-  return git(cwd, "fetch", "-q", "origin", branch).then(() => true, () => false);
+export async function fetch(cwd: string, branch: string, { limitMs = FETCH_LIMIT_MS, stopped }: { limitMs?: number; stopped?: (why: string) => void } = {}): Promise<boolean> {
+  return gitWithin(limitMs, cwd, "fetch", "-q", "origin", branch).then(() => true, (error: Error & { stopped?: boolean }) => {
+    if (error.stopped) stopped?.(error.message);
+    return false;
+  });
 }
 
 export async function putOnBranch(cwd: string, branch: string, sha: string): Promise<void> {
@@ -110,15 +150,24 @@ export async function changes(cwd: string, from: string, to: string): Promise<Ch
   return out;
 }
 
-export async function added(cwd: string, from: string, to: string): Promise<Added[]> {
-  const out: Added[] = [];
-  for (const { path } of (await changes(cwd, from, to)).filter((c) => c.status !== "deleted")) {
+export async function added(cwd: string, from: string, to: string): Promise<Line[]> {
+  return diffLines(cwd, from, to, "+");
+}
+
+export async function removed(cwd: string, from: string, to: string): Promise<Line[]> {
+  return diffLines(cwd, from, to, "-");
+}
+
+async function diffLines(cwd: string, from: string, to: string, side: "+" | "-"): Promise<Line[]> {
+  const out: Line[] = [];
+  const gone = side === "+" ? "deleted" : "added";
+  for (const { path } of (await changes(cwd, from, to)).filter((c) => c.status !== gone)) {
     const diff = await git(cwd, "diff", "-U0", "--no-color", "--no-ext-diff", "--no-renames", from, to, "--", ...literal([path]));
     let line = 0;
     for (const text of diff.split("\n")) {
-      const hunk = text.match(/^@@ -\S+ \+(\d+)/);
-      if (hunk) line = Number(hunk[1]);
-      else if (line > 0 && text.startsWith("+")) out.push({ path, line: line++, text: text.slice(1) });
+      const hunk = text.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)/);
+      if (hunk) line = Number(side === "+" ? hunk[2] : hunk[1]);
+      else if (line > 0 && text.startsWith(side)) out.push({ path, line: line++, text: text.slice(1) });
     }
   }
   return out;
@@ -192,8 +241,8 @@ export async function mergeIn(cwd: string, ref: string): Promise<string[]> {
   return undoneOnConflict(cwd, "merge", "--no-ff", "--no-log", "--no-autostash", "--no-rerere-autoupdate", "-m", `Merge ${ref}`, ref);
 }
 
-export async function push(cwd: string, branch: string): Promise<void> {
-  await git(cwd, "push", "-q", "-u", "origin", branch);
+export async function push(cwd: string, branch: string, limitMs = PUSH_LIMIT_MS): Promise<void> {
+  await gitWithin(limitMs, cwd, "push", "-q", "-u", "origin", branch);
 }
 
 export async function commitFile(cwd: string, path: string, subject: string): Promise<string> {
@@ -202,7 +251,16 @@ export async function commitFile(cwd: string, path: string, subject: string): Pr
   return head(cwd);
 }
 
+export function githubRepo(url: string): string | undefined {
+  const found = url.trim().match(/^(?:https:\/\/(?:[^\/@]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/);
+  return found ? `${found[1]}/${found[2]}` : undefined;
+}
+
+export async function originRepo(cwd: string): Promise<string | undefined> {
+  return git(cwd, "remote", "get-url", "origin").then(githubRepo, () => undefined);
+}
+
 export const realGit: Git = {
-  head, topLevel, isClean, dirtyPaths, currentBranch, switchTo, fetch, putOnBranch, hasRef, mergeBase, isAncestor, messagesSince, changes, added,
-  checkoutFiles, removeFiles, restoreFiles, removeUntracked, isPushed, rebaseOnto, mergeIn, abortStopped, push, commitFile,
+  head, topLevel, isClean, dirtyPaths, currentBranch, switchTo, fetch, putOnBranch, hasRef, mergeBase, isAncestor, messagesSince, changes, added, removed,
+  checkoutFiles, removeFiles, restoreFiles, removeUntracked, isPushed, rebaseOnto, mergeIn, abortStopped, push, commitFile, originRepo,
 };

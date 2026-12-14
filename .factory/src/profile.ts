@@ -26,13 +26,15 @@ export type Profile = {
   test?: { files: string; command: string };
   rules: string[];
   converge: { rounds: number };
+  plan: { rounds: number };
   pr: { link: "Refs" | "Fixes" };
   comment?: boolean;
+  issues?: string;
   evidence?: Evidence[];
   spec: { dir: string; validate?: string };
 };
 
-const KEYS = ["name", "defaultBranch", "gate", "models", "merge", "commit", "stationTimeoutMinutes", "gateStepTimeoutMinutes", "branchPrefix", "tools", "attempts", "comments", "test", "rules", "converge", "pr", "comment", "spec", "evidence"];
+const KEYS = ["name", "defaultBranch", "gate", "models", "merge", "commit", "stationTimeoutMinutes", "gateStepTimeoutMinutes", "branchPrefix", "tools", "attempts", "comments", "test", "rules", "converge", "plan", "pr", "comment", "issues", "spec", "evidence"];
 const REQUIRED = ["name", "defaultBranch", "gate"];
 const MERGES = ["none", "person", "auto"];
 
@@ -84,12 +86,20 @@ export function parseProfile(raw: unknown): Profile {
   const rounds = converge.rounds === undefined ? 2 : converge.rounds;
   if (!Number.isInteger(rounds) || (rounds as number) < 1 || (rounds as number) > 3) fail("converge.rounds must be a whole number from 1 to 3");
 
+  const plan = object(p.plan === undefined ? {} : p.plan, "plan");
+  for (const key of Object.keys(plan)) if (key !== "rounds") fail(`unknown key: plan.${key}`);
+  const planRounds = plan.rounds === undefined ? 3 : plan.rounds;
+  if (!Number.isInteger(planRounds) || (planRounds as number) < 1 || (planRounds as number) > 5) fail("plan.rounds must be a whole number from 1 to 5");
+
   const pr = object(p.pr === undefined ? {} : p.pr, "pr");
   for (const key of Object.keys(pr)) if (key !== "link") fail(`unknown key: pr.${key}`);
   const link = pr.link === undefined ? "Refs" : pr.link;
   if (link !== "Refs" && link !== "Fixes") fail(`pr.link must be Refs or Fixes, not ${JSON.stringify(link)}`);
 
   if (p.comment !== undefined && typeof p.comment !== "boolean") fail("comment must be true or false");
+  if (p.issues !== undefined && (typeof p.issues !== "string" || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(p.issues))) {
+    fail(`issues must be a repository as owner/name, not ${JSON.stringify(p.issues)}`);
+  }
 
   const stationMinutes = minutes(p.stationTimeoutMinutes, 30, 1440, "stationTimeoutMinutes");
   const stepMinutes = minutes(p.gateStepTimeoutMinutes, 10, 120, "gateStepTimeoutMinutes");
@@ -111,8 +121,10 @@ export function parseProfile(raw: unknown): Profile {
     attempts: attempts as number,
     rules: p.rules === undefined ? [] : strings(p.rules, "rules"),
     converge: { rounds: rounds as number },
+    plan: { rounds: planRounds as number },
     pr: { link },
     ...(p.comment === undefined ? {} : { comment: p.comment as boolean }),
+    ...(p.issues === undefined ? {} : { issues: p.issues as string }),
     spec: specKey(p.spec === undefined ? {} : p.spec),
     ...(p.test === undefined ? {} : { test: testKey(p.test) }),
     ...(p.evidence === undefined ? {} : { evidence: evidenceKey(p.evidence) }),

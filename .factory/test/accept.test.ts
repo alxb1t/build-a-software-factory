@@ -13,7 +13,7 @@ import { realGit } from "../src/ports/git.ts";
 import { parseProfile } from "../src/profile.ts";
 import { run } from "../src/run.ts";
 import { writeWork } from "../src/work.ts";
-import { accept, type Check, type Context } from "../src/accept.ts";
+import { accept, commit as commitCheck, type Check, type Context } from "../src/accept.ts";
 import { scratch } from "./scratch.ts";
 
 const noFindings = (job: { prompt: string }) => {
@@ -241,6 +241,16 @@ test("a comment the change only keeps, a directive, and a comment in a file of n
   assert.equal((await go(acting(act).runner)).kind, "done");
 });
 
+test("a phase that rewords a comment already there passes, and one that adds a comment beside it fails naming its lines", async () => {
+  const reword = setup();
+  write("src/a.ts", "let a = 1;\n// old words\n")(reword.cwd, {} as StationJob);
+  assert.equal((await reword.go(acting(write("src/a.ts", "let a = 1;\n// new words\n")).runner)).kind, "done");
+  const more = setup();
+  write("src/a.ts", "let a = 1;\n// old words\n")(more.cwd, {} as StationJob);
+  await more.go(acting(write("src/a.ts", "let a = 1;\n// new words\n// and more\n")).runner);
+  assert.deepEqual(checked(more.events())[0].failed, [{ check: "comments", why: "the change adds a comment: src/a.ts:2, src/a.ts:3" }]);
+});
+
 test("with comments.forbid false the check is not in the list", async () => {
   const { go, events } = setup({ ...base, comments: { forbid: false } });
   assert.equal((await go(acting(write("a.ts", "// a comment\n")).runner)).kind, "done");
@@ -252,4 +262,49 @@ test("the prompt states the comment rule", async () => {
   const { jobs, runner } = acting(commit("a.txt"));
   await go(runner);
   assert.match(jobs[0].prompt, /### Rules[^]*no comment/);
+});
+
+function sayingNoChange(...acts: Act[]) {
+  const jobs: StationJob[] = [];
+  const runner: StationRunner = async (job) => {
+    let data: object | undefined;
+    if (job.station === "fx-build") {
+      acts[Math.min(jobs.length, acts.length - 1)](job.cwd, job);
+      jobs.push(job);
+      data = { noChange: true };
+    }
+    noFindings(job);
+    writeFileSync(job.outcomePath, JSON.stringify({ station: job.station, status: "done", why: "the code already does it", ...(data ? { data } : {}) }));
+    return { exitCode: 0, seconds: 1 };
+  };
+  return { jobs, runner };
+}
+
+test("a phase that says nothing changed, on an unmoved HEAD and a clean tree, is done after clean and branch alone", async () => {
+  const { go, events } = setup({ ...base, test: { files: "\\.test\\.ts$", command: "node --test {files}" } });
+  await go(sayingNoChange(nothing).runner);
+  assert.equal(events().find((e) => e.event === "station.finished" && e.station === "fx-build")!.status, "done");
+  const [c] = checked(events());
+  assert.deepEqual({ ok: c.ok, failed: c.failed, skipped: c.skipped, noChange: c.noChange }, { ok: true, failed: [], skipped: [], noChange: true });
+  assert.ok(!events().some((e) => e.event === "gate.started" && e.tier === "phase"), "the gate has nothing to look at");
+  assert.ok(!("proof" in c), "the proof has nothing to look at");
+});
+
+test("a phase that says nothing changed but leaves the tree dirty is rejected on clean", async () => {
+  const { go, events } = setup();
+  await go(sayingNoChange(dirty).runner);
+  assert.deepEqual(checked(events())[0].failed, [{ check: "clean", why: "the station left uncommitted changes" }]);
+});
+
+test("a phase that says nothing changed but made a commit is rejected on no-change and handed back", async () => {
+  const { go, events } = setup();
+  const { jobs, runner } = sayingNoChange(commit("a.txt"), nothing);
+  await go(runner);
+  assert.equal(jobs.length, 2);
+  assert.deepEqual(checked(events())[0].failed, [{ check: "no-change", why: "the outcome says nothing changed, but there is a new commit" }]);
+  assert.match(jobs[1].prompt, /rejected[^]*no-change: the outcome says nothing changed, but there is a new commit/);
+});
+
+test("the build's commit rule allows no commit for a phase that needs no change", () => {
+  assert.equal(commitCheck.rule, "end on at least one new commit on top of where the branch stood, unless the phase needs no change and your outcome says so with data.noChange; do not amend, rebase or reset what was there");
 });

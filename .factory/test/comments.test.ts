@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { comments, DEFAULT_ALLOW } from "../src/comments.ts";
+import { addedComments, comments, DEFAULT_ALLOW } from "../src/comments.ts";
 
 const found = (path: string, text: string, line = 2, allow = DEFAULT_ALLOW) => comments([{ path, line, text }], allow).length === 1;
 
@@ -66,4 +66,39 @@ test("the default allow list holds the directives tools read", () => {
 test("comments returns the comment lines in the order given", () => {
   const lines = [{ path: "a.ts", line: 1, text: "let a;" }, { path: "a.ts", line: 2, text: "// b" }, { path: "b.py", line: 4, text: "# c" }];
   assert.deepEqual(comments(lines, DEFAULT_ALLOW), [lines[1], lines[2]]);
+});
+
+const line = (path: string, n: number, text: string) => ({ path, line: n, text });
+
+test("a reworded comment is not an added comment", () => {
+  assert.deepEqual(addedComments([line("a.ts", 3, "// new words")], [line("a.ts", 3, "// old words")], DEFAULT_ALLOW), []);
+});
+
+test("one comment more than before fails and names the file's added comment lines", () => {
+  const added = [line("a.ts", 3, "// one"), line("a.ts", 4, "let a;"), line("a.ts", 5, "// two")];
+  assert.deepEqual(addedComments(added, [line("a.ts", 3, "// old")], DEFAULT_ALLOW), [added[0], added[2]]);
+});
+
+test("a new file has no removed lines, so its comment fails", () => {
+  assert.deepEqual(addedComments([line("new.ts", 1, "// hi")], [], DEFAULT_ALLOW), [line("new.ts", 1, "// hi")]);
+});
+
+test("fewer comments than before pass, three comment lines replaced by two", () => {
+  const removed = [line("a.ts", 1, "// a"), line("a.ts", 2, "// b"), line("a.ts", 3, "// c")];
+  assert.deepEqual(addedComments([line("a.ts", 1, "// a b"), line("a.ts", 2, "// c")], removed, DEFAULT_ALLOW), []);
+});
+
+test("each file is counted on its own: a comment removed in one file does not pay for one added in another", () => {
+  assert.deepEqual(addedComments([line("b.ts", 1, "// new")], [line("a.ts", 1, "// gone")], DEFAULT_ALLOW), [line("b.ts", 1, "// new")]);
+});
+
+test("the allow list holds on both sides: an allowed line removed pays for nothing and an allowed line added costs nothing", () => {
+  assert.deepEqual(addedComments([line("a.ts", 1, "// new")], [line("a.ts", 1, "// @ts-expect-error")], DEFAULT_ALLOW), [line("a.ts", 1, "// new")]);
+  assert.deepEqual(addedComments([line("a.ts", 1, "// @ts-expect-error")], [], DEFAULT_ALLOW), []);
+});
+
+test("the hash family counts the same way as the slash family", () => {
+  assert.deepEqual(addedComments([line("a.py", 2, "# new words")], [line("a.py", 2, "# old words")], DEFAULT_ALLOW), []);
+  assert.deepEqual(addedComments([line("a.py", 2, "# one"), line("a.py", 3, "# two")], [line("a.py", 2, "# old")], DEFAULT_ALLOW),
+    [line("a.py", 2, "# one"), line("a.py", 3, "# two")]);
 });

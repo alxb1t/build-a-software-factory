@@ -95,7 +95,7 @@ const rows: Row[] = [
   // unknown
   { name: "an unknown line is a halt",
     facts: { line: "hotfix", history: [], phases: one },
-    want: { kind: "halt", why: "unknown line: hotfix", needs: "a line that exists: bugfix, feature" } },
+    want: { kind: "halt", why: "unknown line: hotfix", needs: "a line that exists: bugfix, feature, planned" } },
 ];
 
 for (const row of rows) {
