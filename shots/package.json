@@ -1,0 +1,16 @@
+{
+  "name": "screenshots",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Takes screenshots of the built app and prints them as markdown for a pull request's description.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "shoot": "node shoot.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.66.0"
+  }
+}

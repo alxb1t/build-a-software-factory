@@ -24,6 +24,10 @@
     {
       "title": "Change impact",
       "command": "npm --prefix metrics run impact"
+    },
+    {
+      "title": "Screenshots",
+      "command": "npm --prefix shots run --silent shoot"
     }
   ],
   "models": {
